@@ -1,2 +1,11 @@
 var/runner/
 var/manual-delete-*.json
+
+# Local runtime state and conversation data
+/.console-mcp/
+/var/adoption-worker.jsonl
+/var/chat-queue.json
+/var/chat-queue.json.lock
+/var/conversation-history-status.json
+/var/conversation-history-sync.jsonl
+/var/conversation-history.json

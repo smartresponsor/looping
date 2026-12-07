@@ -19,6 +19,9 @@ if ($ExistingLocation -match '^[0-9a-fA-F-]{36}$') {
     $ChatId = $Matches[1].ToLowerInvariant()
 }
 $TargetRepo = Join-Path $WorkspaceRoot $ComponentName
+if (-not (Test-Path -LiteralPath $TargetRepo -PathType Container) -and $ComponentName -eq (Split-Path -Leaf $Root)) {
+    $TargetRepo = $Root
+}
 if (-not (Test-Path -LiteralPath $TargetRepo -PathType Container)) {
     [pscustomobject]@{
         ok = $false
@@ -36,10 +39,11 @@ $Id = [guid]::NewGuid().ToString('N')
 $PayloadPath = Join-Path $BridgeDir ($Id + '.payload.json')
 $ResultPath = Join-Path $BridgeDir ($Id + '.result.json')
 $Arguments = [ordered]@{
+    ports = @(9223)
     componentName = $ComponentName
     workspacePath = $TargetRepo
     maxAutoIterations = $MaxIterations
-    activate = $true
+    activate = $false
     recoverComposer = $false
     confirmGo = $true
     timeoutMs = 30000

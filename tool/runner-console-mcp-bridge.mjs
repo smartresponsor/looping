@@ -8,6 +8,7 @@ const atomicTools = new Set([
   "read_.browser.chatgpt.composer.preflight",
   "read_.browser.chatgpt.watch.probe",
   "read_.browser.chatgpt.answer.settle",
+  "read_.browser.chatgpt.conversation.history",
   "read_.browser.chatgpt.message.capture",
   "read_.repo.context.capture",
   "read_.repo.file.bundle.read",
@@ -168,7 +169,7 @@ async function main() {
       requestOptions
     );
     const parsed = parseToolPayload(result);
-    const ok = parsed.ok !== false;
+    const ok = parsed.ok === true && result.isError !== true;
     const wrapped = {
       ...parsed,
       ok,
