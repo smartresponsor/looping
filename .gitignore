@@ -9,3 +9,15 @@ var/manual-delete-*.json
 /var/conversation-history-status.json
 /var/conversation-history-sync.jsonl
 /var/conversation-history.json
+/vendor/
+/.cli-release/
+/.looping-cli-cutover.lock
+/var/state/run_*.json
+/var/transcript/run_*.json
+
+# Local independent checkouts retained pending their own consolidation
+/.worktrees/
+/browser/
+/browsing/
+/browsing-remaining-integration-20261020/
+/browsing-submit-integration-20261019/
