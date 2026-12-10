@@ -1,0 +1,46 @@
+# Vikunja scheduled occurrence dry run
+
+For Looping issue #3, the existing offline CLI can validate a local snapshot without
+connecting to Vikunja, resolving a prompt, claiming an occurrence, or launching a runner:
+
+```sh
+node tool/m5-scheduled-cli.mjs --vikunja-plan snapshot.json
+```
+
+Use this shape for a dry-run snapshot. IDs and names below are fixtures.
+
+```json
+{
+  "task": {
+    "id": 42,
+    "done": false,
+    "due_date": "2026-11-01T06:30:00Z",
+    "repeat_after": 86400,
+    "repeat_mode": 0
+  },
+  "metadata": {
+    "workspace": "fixture",
+    "component": "looping",
+    "promptRef": "review-digest",
+    "timeZone": "America/Chicago",
+    "outputPolicy": "receipt_only"
+  },
+  "now": "2026-11-01T06:30:00Z"
+}
+```
+
+Vikunja owns the due timestamp and recurrence. The plan identifies an occurrence
+by numeric task ID and canonical UTC due timestamp; the observation time and daylight
+saving label are not part of the key. The CLI does not calculate or advance the next
+due date and does not mark any task done. Missing due dates on active tasks are
+rejected, except Vikunja's zero timestamp, which means unscheduled. Done, unscheduled
+and not-yet-due tasks produce distinct no-dispatch results.
+
+Metadata accepts names, not paths, commands, inline prompts or URLs. Budget defaults
+to one and this slice accepts only one; the only output policy is receipt-only.
+A syntactically valid name is not authorization; a future integration must resolve
+names against trusted configuration. The snapshot clock is only for dry runs. Live
+invocation, atomic claim integration, approved GUI smoke and receipt writeback remain
+separate acceptance work. Every response from the plan reports `dispatched: false`.
+
+Run `node tool/m8-vikunja-occurrence-plan-regression.mjs` to exercise the offline CLI.

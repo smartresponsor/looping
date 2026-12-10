@@ -1,6 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
-import {runScheduledM5} from './m5-scheduled-coordinator.mjs';
+import {planVikunjaOccurrence} from './m8-vikunja-occurrence-plan.mjs';
 
 // Deliberately offline-only until the native target lease and capture schema are verified.
 // CLI refuses all mutation; the coordinator remains exercised through injected test adapters.
@@ -11,6 +11,18 @@ if(args.includes('--live') || args.includes('--submit') || args.includes('--disp
   process.exitCode=2;
 } else if(manifest.m5OptInCutoverEnabled!==false || manifest.chatGptLoopAuthority!==false) {
   console.error(JSON.stringify({ok:false,status:'M5_CUTOVER_MANIFEST_UNEXPECTED',dispatched:false}));
+  process.exitCode=2;
+} else if(args.length===2 && args[0]==='--vikunja-plan') {
+  let result;
+  try {
+    result=planVikunjaOccurrence(JSON.parse(await readFile(args[1],'utf8')));
+  } catch {
+    result={ok:false,status:'VIKUNJA_SNAPSHOT_INVALID',dispatched:false};
+  }
+  console.log(JSON.stringify(result));
+  if(!result.ok)process.exitCode=2;
+} else if(args.length!==0) {
+  console.error(JSON.stringify({ok:false,status:'M5_CLI_ARGUMENTS_INVALID',dispatched:false}));
   process.exitCode=2;
 } else {
   console.log(JSON.stringify({ok:true,status:'M5_CLI_OFFLINE_ONLY',dispatched:false,
