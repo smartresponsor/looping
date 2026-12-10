@@ -1,6 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import {validateM5AtomicInvocation} from './m5-atomic-transport-admission.mjs';
-import {normalizeM5Capture} from './m5-console-capture-adapter.mjs';
+import {matchesM5Selected,normalizeM5Capture} from './m5-console-capture-adapter.mjs';
 import {
  buildScheduledM5Identity,claimScheduledM5,persistScheduledM5,plannedM5Actions
 } from './m5-scheduled-state-machine.mjs';
@@ -23,8 +23,7 @@ export async function runScheduledM5({
   let state=claim.state;
   const update=async e=>{state=await persistScheduledM5(claim.path,state.sequence,e);};
   const preflight=await invoke('read_.browser.chatgpt.composer.preflight',base);
-  if(preflight?.ok!==true || preflight?.selected?.id?.toUpperCase()!==identity.targetId ||
-    preflight?.selected?.chat_id?.toLowerCase()!==identity.chatId ||
+  if(preflight?.ok!==true || !matchesM5Selected(preflight?.selected,identity) ||
     preflight?.auth_state?.authenticated!==true ||
     preflight?.composer?.textLength!==0) {
     return {ok:false,status:'M5_SCHEDULED_PREFLIGHT_REJECTED',dispatched:false,path:claim.path};
