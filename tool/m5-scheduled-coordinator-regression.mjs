@@ -10,24 +10,24 @@ const identity={occurrenceId:'m5:fixture:001',chatId:'6afa61bc-fad0-83ea-8cb9-cd
  targetId:'F60B5DBF7304A27AD7D4DDC05FDE5E03',ports:[9224]};
 const hash=createHash('sha256').update(prompt).digest('hex');
 const root=await mkdtemp(join(tmpdir(),'m5-coordinator-'));
-function adapter({ambiguous=false,wrongTarget=false,noCapture=false}={}) {
+function adapter({ambiguous=false,wrongTarget=false,noCapture=false,badPreflight=false,badCapture=false,badSettle=false}={}) {
  const calls=[];
  const invoke=async(name,args)=>{
   calls.push(name);
   if(name==='read_.browser.chatgpt.composer.preflight')return {ok:true,
-   selected:{id:wrongTarget?'F'.repeat(32):identity.targetId,chat_id:identity.chatId},
+   selected:{id:badPreflight?42:wrongTarget?'F'.repeat(32):identity.targetId,chat_id:identity.chatId},
    auth_state:{authenticated:true},composer:{textLength:0}};
   if(name==='write.browser.session.input.draft')return {ok:true,draft_hash:hash,draft_length:prompt.length};
   if(name==='write.browser.session.submit')return ambiguous?
    {ok:false,status:'SESSION_SUBMIT_NOT_CONFIRMED'}:{ok:true,submitted:true};
   if(name==='read_.browser.chatgpt.message.capture')return noCapture?{ok:true,status:'MESSAGES_CAPTURED',messages:[]}:
    {ok:true,status:'MESSAGES_CAPTURED',selected:{id:identity.targetId,chat_id:identity.chatId},
-    binding:{chatId:identity.chatId},messages:[
+    binding:{chatId:badCapture?42:identity.chatId},messages:[
       {role:'user',text:prompt},{role:'assistant',text:'M5_SMOKE_OK',responseComplete:true}]};
   if(name==='read_.browser.chatgpt.answer.settle')return {ok:true,status:'ANSWER_STABLE',
    settled:true,ready_for_gate:true,
    selected:{id:identity.targetId,chat_id:identity.chatId},
-   binding:{chatId:identity.chatId},
+   binding:{chatId:badSettle?42:identity.chatId},
    messages:[{role:'user',text:prompt},{role:'assistant',text:'M5_SMOKE_OK'}],
    latest_assistant:{role:'assistant',text:'M5_SMOKE_OK'}};
   throw Error('Unexpected tool '+name);
@@ -43,6 +43,21 @@ try{
  const rejected=await runScheduledM5({stateDir:join(root,'wrong'),identity,prompt,invoke:wrong.invoke,cutoverEnabled:true,leaseVerified:true});
  assert.equal(rejected.status,'M5_SCHEDULED_PREFLIGHT_REJECTED');
  assert.equal(wrong.calls.includes('write.browser.session.submit'),false);
+ const malformedPreflight=adapter({badPreflight:true});
+ const malformed=await runScheduledM5({stateDir:join(root,'malformed-preflight'),identity,prompt,
+  invoke:malformedPreflight.invoke,cutoverEnabled:true,leaseVerified:true});
+ assert.equal(malformed.status,'M5_SCHEDULED_PREFLIGHT_REJECTED');
+ assert.deepEqual(malformedPreflight.calls,['read_.browser.chatgpt.composer.preflight']);
+ for (const option of ['badCapture','badSettle']) {
+  const bad=adapter({ambiguous:true,[option]:true});
+  const stateDir=join(root,option);
+  const result=await runScheduledM5({stateDir,identity,prompt,invoke:bad.invoke,cutoverEnabled:true,leaseVerified:true});
+  assert.equal(result.status,'M5_RECONCILIATION_REQUIRED');
+  assert.equal((await inspectScheduledM5(result.path)).state.stage,'NEEDS_RECONCILIATION');
+  assert.equal((await runScheduledM5({stateDir,identity,prompt,invoke:bad.invoke,
+   cutoverEnabled:true,leaseVerified:true})).status,'M5_SCHEDULED_OCCURRENCE_ALREADY_CLAIMED');
+  assert.equal(bad.calls.filter(n=>n==='write.browser.session.submit').length,1);
+ }
  const ok=adapter({ambiguous:true});
  const successful=await runScheduledM5({stateDir:join(root,'ok'),identity,prompt,invoke:ok.invoke,cutoverEnabled:true,leaseVerified:true});
  assert.equal(successful.status,'M5_CAPTURE_READY_FOR_INDEPENDENT_VERIFIER');
@@ -63,6 +78,8 @@ try{
  const state={schemaVersion:1,identity:buildScheduledM5Identity({...identity,prompt}),
    stage:'SUBMIT_OUTCOME_UNKNOWN',sequence:2,submitAttemptRecorded:true};
  assert.throws(()=>applyM5Observation(state,{type:'submit_dispatched',...identity}),/M5_DUPLICATE_SUBMISSION_FORBIDDEN/);
+ for(const bad of [{targetId:0},{chatId:{}},{chatId:null}])
+  assert.throws(()=>applyM5Observation(state,{...identity,...bad,type:'reconciliation_inconclusive'}),/M5_SCHEDULED_IDENTITY_CHANGED/);
  for(const bad of [
  {...identity,ports:[9223]}, {...identity,targetId:'invalid'},
  {...identity,chatId:'invalid'}])assert.throws(()=>buildScheduledM5Identity({...bad,prompt}),/M5_SCHEDULED_IDENTITY_REJECTED/);

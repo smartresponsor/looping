@@ -35,8 +35,8 @@ export function plannedM5Actions(state) {
 export function applyM5Observation(state,event) {
   if (!stages.has(state?.stage)) throw Error('M5_SCHEDULED_STATE_INVALID');
   if (event?.occurrenceId !== state.identity.occurrenceId ||
-      event?.targetId?.toUpperCase() !== state.identity.targetId ||
-      event?.chatId?.toLowerCase() !== state.identity.chatId) {
+      typeof event?.targetId !== 'string' || event.targetId.toUpperCase() !== state.identity.targetId ||
+      typeof event?.chatId !== 'string' || event.chatId.toLowerCase() !== state.identity.chatId) {
     throw Error('M5_SCHEDULED_IDENTITY_CHANGED');
   }
   let stage;
