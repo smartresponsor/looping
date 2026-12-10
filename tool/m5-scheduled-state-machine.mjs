@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
-import { mkdir, open, readFile, rename } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
 
 const stages = new Set(['PREPARED','DRAFTED','SUBMIT_OUTCOME_UNKNOWN','SUBMIT_CONFIRMED','CAPTURED','NEEDS_RECONCILIATION']);
 const sha = value => createHash('sha256').update(value, 'utf8').digest('hex');
@@ -93,10 +93,17 @@ export async function persistScheduledM5(path,expectedSequence,event) {
   const next=applyM5Observation(current,event);
   // Exclusive temporary name and rename are crash-safe writes but this API requires
   // a single external owner lock; do not use as a multi-process compare-and-swap.
-  const temp=path+'.'+process.pid+'.tmp';
+  // A killed writer can leave its temporary file behind; PIDs may be reused.
+  const temp=path+'.'+randomUUID()+'.tmp';
   const handle=await open(temp,'wx',0o600);
-  try {await handle.writeFile(JSON.stringify(next)+'\n');await handle.sync();}
-  finally {await handle.close();}
-  await rename(temp,path);
+  try {
+    try {await handle.writeFile(JSON.stringify(next)+'\n');await handle.sync();}
+    finally {await handle.close();}
+    await rename(temp,path);
+  } catch(error) {
+    // Clean up only the file created by this writer; preserve the original error.
+    await unlink(temp).catch(()=>{});
+    throw error;
+  }
   return next;
 }

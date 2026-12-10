@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
+import {mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -58,6 +59,46 @@ try{
    cutoverEnabled:true,leaseVerified:true})).status,'M5_SCHEDULED_OCCURRENCE_ALREADY_CLAIMED');
   assert.equal(bad.calls.filter(n=>n==='write.browser.session.submit').length,1);
  }
+ // A previous process can leave its temp file behind and the OS can reuse its PID.
+ const staleDir=join(root,'stale-temp');
+ await mkdir(staleDir);
+ const statePath=join(staleDir,createHash('sha256').update(identity.occurrenceId).digest('hex')+'.json');
+ const stalePath=statePath+'.'+process.pid+'.tmp';
+ await writeFile(stalePath,'interrupted state update');
+ const contenders=Array.from({length:8},()=>adapter());
+ const outcomes=await Promise.all(contenders.map(({invoke})=>runScheduledM5({
+  stateDir:staleDir,identity,prompt,invoke,cutoverEnabled:true,leaseVerified:true
+ })));
+ assert.equal(outcomes.filter(r=>r.status==='M5_SCHEDULED_OCCURRENCE_ALREADY_CLAIMED').length,7);
+ assert.equal(outcomes.filter(r=>r.status==='M5_CAPTURE_READY_FOR_INDEPENDENT_VERIFIER').length,1);
+ assert.equal(contenders.flatMap(a=>a.calls).filter(n=>n==='write.browser.session.submit').length,1);
+ assert.equal((await inspectScheduledM5(statePath)).state.stage,'CAPTURED');
+ assert.equal(await readFile(stalePath,'utf8'),'interrupted state update');
+ // Simulate losing the process at the external submit boundary; a new process must not retry.
+ const crashDir=join(root,'submit-crash');
+ const child=spawnSync(process.execPath,['--input-type=module','-e',`
+  import {runScheduledM5} from ${JSON.stringify(new URL('./m5-scheduled-coordinator.mjs',import.meta.url).href)};
+  const input=${JSON.stringify({stateDir:crashDir,identity,prompt,cutoverEnabled:true,leaseVerified:true})};
+  await runScheduledM5({...input,invoke:async name=>{
+   if(name==='read_.browser.chatgpt.composer.preflight')return {ok:true,
+    selected:{id:input.identity.targetId,chat_id:input.identity.chatId},
+    auth_state:{authenticated:true},composer:{textLength:0}};
+   if(name==='write.browser.session.input.draft')return {ok:true,
+    draft_hash:${JSON.stringify(hash)},draft_length:input.prompt.length};
+   if(name==='write.browser.session.submit')process.exit(73);
+   throw Error('Unexpected tool '+name);
+  }});
+ `],{encoding:'utf8',timeout:10000});
+ assert.equal(child.status,73,child.error?.message??child.stderr);
+ const restarted=adapter();
+ const afterCrash=await runScheduledM5({stateDir:crashDir,identity,prompt,invoke:restarted.invoke,
+  cutoverEnabled:true,leaseVerified:true});
+ assert.equal(afterCrash.status,'M5_SCHEDULED_OCCURRENCE_ALREADY_CLAIMED');
+ assert.deepEqual(restarted.calls,[]);
+ const crashReceipt=await inspectScheduledM5(join(crashDir,createHash('sha256').update(identity.occurrenceId).digest('hex')+'.json'));
+ assert.equal(crashReceipt.state.stage,'SUBMIT_OUTCOME_UNKNOWN');
+ assert.equal(crashReceipt.state.submitAttemptRecorded,true);
+ assert.equal(crashReceipt.policy.retrySubmitAllowed,false);
  const ok=adapter({ambiguous:true});
  const successful=await runScheduledM5({stateDir:join(root,'ok'),identity,prompt,invoke:ok.invoke,cutoverEnabled:true,leaseVerified:true});
  assert.equal(successful.status,'M5_CAPTURE_READY_FOR_INDEPENDENT_VERIFIER');
