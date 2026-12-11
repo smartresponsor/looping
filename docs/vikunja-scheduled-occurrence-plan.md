@@ -44,3 +44,19 @@ invocation, atomic claim integration, approved GUI smoke and receipt writeback r
 separate acceptance work. Every response from the plan reports `dispatched: false`.
 
 Run `node tool/m8-vikunja-occurrence-plan-regression.mjs` to exercise the offline CLI.
+
+## Local claim primitive
+
+The separate `claimVikunjaOccurrence` helper exercises exclusive claims on a
+pre-provisioned private Linux ledger. Use one stable directory on a local
+filesystem with a trusted parent, owned by the process user and mode 0700; do
+not move or replace the directory during use. A claim is synced along with its
+directory before success. An existing marker, including an incomplete one, never
+grants another claim. A claim is not a dispatch receipt. Do not garbage-collect
+markers to retry an ambiguous action or share ledgers across unrelated Vikunja
+instances.
+
+Run `node tool/m8-vikunja-occurrence-claim-regression.mjs` for the offline
+qualification. The dry-run CLI does not call this helper. No timer, live poller,
+runner, or writeback is connected. Multi-host claims and Windows storage are
+not qualified.
