@@ -1,3 +1,4 @@
+import {correlateFreshM8Chat} from './m8-fresh-chat-binding.mjs';
 import {planVikunjaOccurrence} from './m8-vikunja-occurrence-plan.mjs';
 
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -49,4 +50,19 @@ export function planVikunjaReceipt(input) {
   ].join('\n');
   return {ok:true,status:'VIKUNJA_RECEIPT_PLAN_ONLY',dispatched:false,writePerformed:false,
     receipt,commentPlan:{taskId:occurrence.taskId,comment}};
+}
+
+// Require independent normalized binding evidence for a fresh-chat preview.
+export function planBoundVikunjaReceipt(input) {
+  const preview=planVikunjaReceipt(input);
+  if(!preview.ok)return preview;
+  const reject=status=>({ok:false,status,dispatched:false,writePerformed:false,submitRetryAllowed:false});
+  if(input.binding?.attempt?.occurrenceId!==preview.receipt.occurrenceId)
+    return reject('VIKUNJA_BOUND_ATTEMPT_MISMATCH');
+  const binding=correlateFreshM8Chat(input.binding);
+  if(!binding.ok)return reject(binding.status);
+  if(preview.receipt.chatUrl!==binding.chatUrl ||
+    typeof input.runner.targetId!=='string' || input.runner.targetId.toUpperCase()!==binding.targetId)
+    return reject('VIKUNJA_BOUND_RUNNER_MISMATCH');
+  return {...preview,status:'VIKUNJA_BOUND_RECEIPT_PLAN_ONLY',submitRetryAllowed:false};
 }
