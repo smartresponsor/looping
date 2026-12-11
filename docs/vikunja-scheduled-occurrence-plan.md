@@ -99,3 +99,18 @@ This is correlation of fixtures; it does not validate a native lease or prove
 either submit or completed work. The native producer still has to prove the
 empty target and provide independently observed before/after evidence from
 one separately authorized run. No runner or service invokes this module.
+
+## Bound receipt dry run
+
+Use `node tool/m5-scheduled-cli.mjs --vikunja-bound-receipt-plan result.json`
+to require fresh-chat binding evidence in addition to the runner result.
+Include `binding.before`, `binding.attempt` and `binding.after` observations:
+the recorded attempt's occurrence must match the due task and the runner must
+report the exact observed chat and target. A mismatch produces no comment
+preview. The less strict receipt preview remains a diagnostic for unbound
+runner observations, not a writeback interface.
+
+Run `node tool/m8-vikunja-bound-receipt-regression.mjs` for an integrated fixture
+from occurrence claim through binding to receipt. It uses no browser or
+Vikunja connection. This does not authenticate caller-supplied evidence or
+enable a scheduler; native observation and controlled writeback remain open.
