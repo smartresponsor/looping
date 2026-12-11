@@ -81,3 +81,21 @@ run and task, and handle uncertain comment delivery without rerunning the task.
 The existing scheduled wrapper requires an adopted chat and target. The fresh
 conversation path requested in #3 still needs separate qualification; this
 preview does not modify the wrapper or native GUI checks.
+
+## Fresh conversation correlation (offline)
+
+The existing scheduled wrapper requires an adopted chat and a pinned target,
+and the task-bank scheduled branch explicitly rejects live atomic transport.
+Omitting the adopted ID or routing through the legacy combined dispatch would
+not safely implement the fresh-chat requirement.
+
+`node tool/m8-fresh-chat-binding-regression.mjs` checks the consumer's offline
+correlation step. It requires an authenticated empty composer on a leased
+target, evidence of a recorded attempt bound to that target and lease, and a
+canonical new conversation with the matching first submitted prompt on the
+same target. A previously observed chat, provisional ID, changed tab/lease or
+unmatched first prompt does not establish a binding and never permits retry.
+This is correlation of fixtures; it does not validate a native lease or prove
+either submit or completed work. The native producer still has to prove the
+empty target and provide independently observed before/after evidence from
+one separately authorized run. No runner or service invokes this module.
