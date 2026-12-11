@@ -114,3 +114,23 @@ Run `node tool/m8-vikunja-bound-receipt-regression.mjs` for an integrated fixtur
 from occurrence claim through binding to receipt. It uses no browser or
 Vikunja connection. This does not authenticate caller-supplied evidence or
 enable a scheduler; native observation and controlled writeback remain open.
+
+## Comment delivery reconciliation
+
+`planVikunjaWriteback` consumes the bound receipt preview input and an
+`observation` containing the trusted task ID, expected comment-author ID,
+unfiltered Vikunja comment pages, and writeback journal entry. Pages use the
+Vikunja `page`, `total`, `total_pages`, and `items` shape, with
+`id`, `author.id`, and Markdown `comment` for each item. Duplicate
+IDs, incomplete page scans, and missing counts fail closed.
+
+Plan once for the exact occurrence and receipt key. A first POST would require
+a serialized writer and a durable attempt record **before** sending.
+If a POST response is lost, read all pages and match the expected author's
+exact comment. If no match is visible after the attempt, reconcile manually;
+do not POST again or rerun the task. Duplicate or changed receipts are
+conflicts. The function does not access credentials, call Vikunja, or change
+the task status. A future authenticated adapter must check the destination
+and audience, preserve the journal, and qualify Markdown round-trip first.
+
+Run `node tool/m8-vikunja-writeback-plan-regression.mjs` for fixture checks.
