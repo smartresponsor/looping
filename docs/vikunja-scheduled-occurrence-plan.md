@@ -144,3 +144,39 @@ POST itself. Do not bypass the journal with a new directory or delete incomplete
 records. An operator must reconcile a possibly missing comment before making
 any further change. See `tool/m8-vikunja-writeback-executor-regression.mjs` for
 concurrent writers and pre-/post-commit failure fixtures.
+
+## Read a single task from Vikunja
+
+For an explicit, read-only check, use Node 22+ and a local operator-owned
+configuration file (keep instance details and credentials out of Git):
+
+```json
+{
+  "apiBase": "https://vikunja.example/api/v1",
+  "projectId": 11,
+  "taskId": 42,
+  "metadata": {
+    "workspace": "fixture",
+    "component": "looping",
+    "promptRef": "review-digest",
+    "timeZone": "America/Chicago",
+    "outputPolicy": "receipt_only"
+  }
+}
+```
+
+Supply a least-privilege Vikunja token (Tasks / Read One) as
+`VIKUNJA_READ_TOKEN` from your secret store and run
+`node tool/m8-vikunja-schedule-read.mjs local-config.json`.
+See [Vikunja API authentication](https://vikunja.io/docs/api-documentation/).
+Use HTTPS except for literal loopback addresses. The CLI makes one explicit
+GET, follows no redirects, bounds response size and wait time, and checks
+both the returned task and project IDs. It takes the clock from the host
+and routing metadata only from the operator's configuration. Task text and
+other metadata are ignored. It prints only the projected occurrence or a
+bounded error status.
+
+This is a read-only planning entry point, not a poller. It does not claim an
+occurrence, start a runner, write comments, or change tasks. Nothing invokes
+it automatically. Run `node tool/m8-vikunja-schedule-read-regression.mjs`
+for the isolated loopback HTTP qualification.
