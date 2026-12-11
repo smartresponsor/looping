@@ -134,3 +134,13 @@ the task status. A future authenticated adapter must check the destination
 and audience, preserve the journal, and qualify Markdown round-trip first.
 
 Run `node tool/m8-vikunja-writeback-plan-regression.mjs` for fixture checks.
+
+The optional `executeVikunjaWriteback` boundary is disabled by default and has
+no live callers. It needs a trusted, private Linux ledger and injected,
+authenticated, audience-checked comment adapters. It reserves one POST per
+occurrence using exclusive creation and file/directory sync. Response loss is
+handled by readback, not by repeating the call. The adapter must not retry the
+POST itself. Do not bypass the journal with a new directory or delete incomplete
+records. An operator must reconcile a possibly missing comment before making
+any further change. See `tool/m8-vikunja-writeback-executor-regression.mjs` for
+concurrent writers and pre-/post-commit failure fixtures.
