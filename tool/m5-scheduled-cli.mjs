@@ -1,6 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {planVikunjaOccurrence} from './m8-vikunja-occurrence-plan.mjs';
+import {planVikunjaReceipt} from './m8-vikunja-receipt-plan.mjs';
 
 // Deliberately offline-only until the native target lease and capture schema are verified.
 // CLI refuses all mutation; the coordinator remains exercised through injected test adapters.
@@ -12,10 +13,11 @@ if(args.includes('--live') || args.includes('--submit') || args.includes('--disp
 } else if(manifest.m5OptInCutoverEnabled!==false || manifest.chatGptLoopAuthority!==false) {
   console.error(JSON.stringify({ok:false,status:'M5_CUTOVER_MANIFEST_UNEXPECTED',dispatched:false}));
   process.exitCode=2;
-} else if(args.length===2 && args[0]==='--vikunja-plan') {
+} else if(args.length===2 && ['--vikunja-plan','--vikunja-receipt-plan'].includes(args[0])) {
   let result;
   try {
-    result=planVikunjaOccurrence(JSON.parse(await readFile(args[1],'utf8')));
+    const planner=args[0]==='--vikunja-plan'?planVikunjaOccurrence:planVikunjaReceipt;
+    result=planner(JSON.parse(await readFile(args[1],'utf8')));
   } catch {
     result={ok:false,status:'VIKUNJA_SNAPSHOT_INVALID',dispatched:false};
   }

@@ -60,3 +60,24 @@ Run `node tool/m8-vikunja-occurrence-claim-regression.mjs` for the offline
 qualification. The dry-run CLI does not call this helper. No timer, live poller,
 runner, or writeback is connected. Multi-host claims and Windows storage are
 not qualified.
+
+## Writeback preview
+
+`node tool/m5-scheduled-cli.mjs --vikunja-receipt-plan result.json` takes an
+object with `occurrence` (the original planning snapshot),
+`runnerOccurrenceId` (the occurrence bound by the observing scheduler), and
+`runner` (a one-iteration scheduled task-bank result). This only produces a
+proposed comment. It neither calls Vikunja nor changes the task's done flag.
+
+Runner acceptance, submission, answer capture and budget exhaustion do not
+prove independently verified completion. The preview deliberately rejects a
+claimed verification from the runner; verifier integration is separate. Raw
+prompts, answers, error text, and local file paths are not copied. A link is
+constructed only from a validated conversation ID when submission was observed.
+Caller-supplied fixtures are not authenticated evidence. Before enabling
+writeback, a live integration must authenticate the receipt, bind the observed
+run and task, and handle uncertain comment delivery without rerunning the task.
+
+The existing scheduled wrapper requires an adopted chat and target. The fresh
+conversation path requested in #3 still needs separate qualification; this
+preview does not modify the wrapper or native GUI checks.
