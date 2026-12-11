@@ -47,7 +47,14 @@ export function planVikunjaWriteback(input) {
   const comment=`${marker} ${key} | ${body}`;
   const matching=comments.filter(row=>row.author.id===observation.authorId &&
     row.comment.trim().startsWith(marker));
-  if(matching.length>1 || (matching.length===1 && matching[0].comment.trim()!==comment))
+  // Vikunja's Markdown readback escapes underscores and expands a URL
+  // into a link to itself. Generate the exact alternate from trusted data;
+  // do not normalize arbitrary incoming Markdown or link destinations.
+  const escaped=comment.replaceAll('_','\\_');
+  const url=plan.receipt.chatUrl;
+  const markdownReadback=url?escaped.replace('Chat: '+url,`Chat: [${url}](${url})`):escaped;
+  if(matching.length>1 || (matching.length===1 &&
+    ![comment,markdownReadback].includes(matching[0].comment.trim())))
     return result('VIKUNJA_WRITEBACK_CONFLICT');
   if(matching.length===1)
     return result('VIKUNJA_WRITEBACK_ALREADY_OBSERVED',true,{commentId:matching[0].id});

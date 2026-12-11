@@ -41,6 +41,13 @@ const own={id:23,author:{id:12},comment:first.postPlan.comment};
 const other={...own,id:24,author:{id:77}};
 assert.equal(expect({attempt,pages:[page([other],2,2),page([own],2,2,2)]},
  'VIKUNJA_WRITEBACK_ALREADY_OBSERVED').commentId,23);
+// Fixture reproduces the Markdown conversion observed on a dedicated Vikunja test task.
+const roundTrip=own.comment.replace('interaction_budget_exhausted','interaction\\_budget\\_exhausted')
+ .replace('Chat: '+url,`Chat: [${url}](${url})`);
+assert.equal(expect({attempt,pages:[page([{...own,comment:roundTrip}])]},
+ 'VIKUNJA_WRITEBACK_ALREADY_OBSERVED').commentId,23);
+const wrongLink=roundTrip.replace(`](${url})`,'](https://example.org/)');
+expect({attempt,pages:[page([{...own,comment:wrongLink}])]},'VIKUNJA_WRITEBACK_CONFLICT');
 expect({attempt,pages:[page([other])]},'VIKUNJA_WRITEBACK_RECONCILIATION_REQUIRED');
 expect({attempt,pages:[page([own],2,2)]},'VIKUNJA_WRITEBACK_READBACK_INCOMPLETE');
 expect({attempt,pages:[page([own],2,2),page([own],2,2,2)]},'VIKUNJA_WRITEBACK_READBACK_INCOMPLETE');
