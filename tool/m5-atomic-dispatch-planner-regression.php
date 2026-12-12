@@ -39,4 +39,28 @@ assert($planner->plan($gate, 'prompt_submit', array_replace($base, ['draftHash'=
 assert($planner->plan($gate, 'prompt_submit', array_replace($base, ['draftLength'=>0]))['ok'] === false);
 assert($planner->plan($gate, 'prompt_draft', array_replace($base, ['chatId'=>null,'draftText'=>'hello']))['ok'] === false);
 assert($planner->plan($gate, 'prompt_draft', [])['ok'] === false);
-fwrite(STDOUT, "OK: M5 strict visible target planner regression passed.\n");
+foreach ([
+    'chat_bind' => $base,
+    'composer_preflight' => $base,
+    'prompt_draft' => $base + ['draftText' => 'hello'],
+    'prompt_submit' => $base + ['draftHash' => str_repeat('b', 64), 'draftLength' => 5],
+    'answer_watch' => $base,
+    'answer_settle' => $base,
+    'message_capture' => $base,
+] as $stage => $state) {
+    $preview = $planner->preview($stage, $state);
+    assert($preview['ok'] === true);
+    assert($preview['status'] === 'M5_ATOMIC_DISPATCH_PREVIEW_READY');
+    assert($preview['authoritative'] === false && $preview['runtimeEffect'] === 'none');
+    assert(!array_key_exists('runnerExecutionPlan', $preview));
+    assert(!array_key_exists('authorityMode', $preview['candidate']));
+    assert($planner->plan([], $stage, $state)['runnerExecutionPlan'] === null);
+    assert($planner->plan($gate, $stage, $state)['runnerExecutionPlan'] === $preview['candidate'] + ['authorityMode' => 'm5_opt_in']);
+}
+foreach (['chat_bind', 'prompt_submit', 'unknown'] as $stage) {
+    $preview = $planner->preview($stage, []);
+    assert($preview['ok'] === false && $preview['candidate'] === null);
+    assert(!array_key_exists('runnerExecutionPlan', $preview));
+    assert($preview['status'] === $planner->plan($gate, $stage, [])['status']);
+}
+fwrite(STDOUT, "OK: M5 strict visible target planner and independent preview regression passed.\n");
