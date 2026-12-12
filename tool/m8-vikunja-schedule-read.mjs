@@ -1,13 +1,18 @@
 // Explicit read-only entry point. No scheduler or runner invokes it.
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { planVikunjaOccurrence } from './m8-vikunja-occurrence-plan.mjs';
+import { planVikunjaOccurrence, validVikunjaMetadata } from './m8-vikunja-occurrence-plan.mjs';
 
 const maxResponseBytes = 1024 * 1024;
 const timeoutMs = 5000;
+const maxBatchTasks = 16;
+const parallelReads = 4;
 const taskFields = ['id', 'done', 'due_date', 'repeat_after', 'repeat_mode'];
 const id = value => Number.isSafeInteger(value) && value > 0;
 const fail = status => ({ok:false, status, dispatched:false});
+const onlyKeys = (value, keys) => value !== null && typeof value === 'object' &&
+  !Array.isArray(value) && Object.keys(value).every(key => keys.includes(key));
+const validToken = token => typeof token === 'string' && /^[A-Za-z0-9._~+\/=-]{1,8192}$/.test(token);
 
 function taskUrl(config) {
   if (!id(config?.taskId) || !id(config.projectId) || typeof config.apiBase !== 'string') return null;
@@ -57,9 +62,11 @@ async function readJson(res) {
 export async function readVikunjaSchedule(config, token) {
   const url = taskUrl(config);
   if (!url) return fail('VIKUNJA_READ_CONFIG_INVALID');
-  if (typeof token !== 'string' || !/^[A-Za-z0-9._~+\/=-]{1,8192}$/.test(token)) {
-    return fail('VIKUNJA_READ_TOKEN_INVALID');
-  }
+  if (!validToken(token)) return fail('VIKUNJA_READ_TOKEN_INVALID');
+  return readScheduleAt(url, config, token, new Date().toISOString());
+}
+
+async function readScheduleAt(url, config, token, now) {
   const signal = AbortSignal.timeout(timeoutMs);
   try {
     const res = await fetch(url, {
@@ -78,19 +85,61 @@ export async function readVikunjaSchedule(config, token) {
     return planVikunjaOccurrence({
       task: Object.fromEntries(taskFields.map(key => [key, task[key]])),
       metadata: config.metadata,
-      now: new Date().toISOString(),
+      now,
     });
   } catch {
     return fail(signal.aborted ? 'VIKUNJA_READ_TIMEOUT' : 'VIKUNJA_READ_TRANSPORT_FAILED');
   }
 }
 
+// One explicit snapshot of a local allowlist. No partial due list is emitted.
+export async function readVikunjaScheduleBatch(config, token) {
+  const invalid = () => fail('VIKUNJA_BATCH_CONFIG_INVALID');
+  if (!onlyKeys(config, ['apiBase', 'tasks']) || !Array.isArray(config.tasks) ||
+      !config.tasks.length || config.tasks.length > maxBatchTasks) return invalid();
+
+  const seen = new Set();
+  const targets = [];
+  for (const task of config.tasks) {
+    if (!onlyKeys(task, ['taskId', 'projectId', 'metadata']) || seen.has(task.taskId) ||
+        !validVikunjaMetadata(task.metadata)) return invalid();
+    const scoped = {apiBase:config.apiBase, ...task};
+    const url = taskUrl(scoped);
+    if (!url) return invalid();
+    seen.add(task.taskId);
+    targets.push({url, scoped});
+  }
+  if (!validToken(token)) return fail('VIKUNJA_READ_TOKEN_INVALID');
+
+  const checkedAt = new Date().toISOString();
+  const results = [];
+  for (let offset = 0; offset < targets.length; offset += parallelReads) {
+    results.push(...await Promise.all(targets.slice(offset, offset + parallelReads)
+      .map(({url, scoped}) => readScheduleAt(url, scoped, token, checkedAt))));
+  }
+  const tasks = results.map((result, index) => ({
+    taskId: targets[index].scoped.taskId, status: result.status,
+    ...(result.httpStatus === undefined ? {} : {httpStatus:result.httpStatus}),
+  }));
+  if (results.some(result => !result.ok)) {
+    return {...fail('VIKUNJA_BATCH_READ_INCOMPLETE'), checkedAt, tasks};
+  }
+  const due = results.filter(result => result.status === 'VIKUNJA_OCCURRENCE_PLAN_ONLY')
+    .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt) || a.taskId - b.taskId);
+  return {ok:true, status:'VIKUNJA_BATCH_PLAN_ONLY', dispatched:false, checkedAt, tasks, due};
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   let result = fail('VIKUNJA_READ_CONFIG_INVALID');
   try {
-    if (process.argv.length === 3) {
-      const config = JSON.parse(await readFile(process.argv[2], 'utf8'));
-      result = await readVikunjaSchedule(config, process.env.VIKUNJA_READ_TOKEN);
+    const args = process.argv.slice(2);
+    const batch = args[0] === '--batch';
+    const filename = batch && args.length === 2 ? args[1] :
+      !batch && args.length === 1 ? args[0] : null;
+    if (filename) {
+      const config = JSON.parse(await readFile(filename, 'utf8'));
+      const read = batch ? readVikunjaScheduleBatch : readVikunjaSchedule;
+      result = await read(config, process.env.VIKUNJA_READ_TOKEN);
     }
   } catch {
     // Never print credentials, raw task data, or local filesystem paths.
