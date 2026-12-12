@@ -216,3 +216,11 @@ permission to dispatch or proof that another process has not since won
 the claim. Use the same stable, trusted ledger that the actual claimant
 would use; a later dispatcher would still need to win the atomic claim
 and satisfy the independent target/admission requirements.
+
+The writeback executor uses the **same** stable private ledger as the
+occurrence claimant. It requires the exact complete claim record for the
+bound receipt before even listing comments. An empty, wrong, or symlinked
+marker still prevents a second claim, but does not authorize writeback.
+The gate proves only that the expected local record is present. It does not
+authenticate browser evidence or replace operator consent, audience checks,
+an independently observed new-chat binding, or the one-POST journal.
