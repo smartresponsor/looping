@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { planVikunjaOccurrence, validVikunjaMetadata } from './m8-vikunja-occurrence-plan.mjs';
+import { inspectVikunjaClaims } from './m8-vikunja-occurrence-claim.mjs';
 
 const maxResponseBytes = 1024 * 1024;
 const timeoutMs = 5000;
@@ -129,17 +130,38 @@ export async function readVikunjaScheduleBatch(config, token) {
   return {ok:true, status:'VIKUNJA_BATCH_PLAN_ONLY', dispatched:false, checkedAt, tasks, due};
 }
 
+// This is a view of the local ledger, not a claim, dispatch permit or replay decision.
+export async function readVikunjaScheduleWithLedger(config, token, ledgerDir) {
+  const result = await readVikunjaScheduleBatch(config, token);
+  if (!result.ok) return result;
+  const {due, tasks, checkedAt} = result;
+  try {
+    const present = await inspectVikunjaClaims(due.map(row => row.occurrenceId), ledgerDir);
+    const dueByTaskId = new Map(due.map(row => [row.taskId, row.occurrenceId]));
+    return {ok:true, status:'VIKUNJA_BATCH_LEDGER_OBSERVED', dispatched:false, checkedAt,
+      tasks:tasks.map(row => dueByTaskId.has(row.taskId) ? {...row,
+        claimMarker:present.has(dueByTaskId.get(row.taskId)) ? 'present' : 'not_observed',
+      } : row),
+      due:due.filter(row => !present.has(row.occurrenceId)),
+    };
+  } catch {
+    return {...fail('VIKUNJA_BATCH_LEDGER_UNAVAILABLE'), checkedAt, tasks};
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   let result = fail('VIKUNJA_READ_CONFIG_INVALID');
   try {
     const args = process.argv.slice(2);
     const batch = args[0] === '--batch';
-    const filename = batch && args.length === 2 ? args[1] :
+    const inspect = batch && args.length === 4 && args[2] === '--ledger';
+    const filename = (inspect || (batch && args.length === 2)) ? args[1] :
       !batch && args.length === 1 ? args[0] : null;
     if (filename) {
       const config = JSON.parse(await readFile(filename, 'utf8'));
-      const read = batch ? readVikunjaScheduleBatch : readVikunjaSchedule;
-      result = await read(config, process.env.VIKUNJA_READ_TOKEN);
+      const read = inspect ? readVikunjaScheduleWithLedger :
+        batch ? readVikunjaScheduleBatch : readVikunjaSchedule;
+      result = await read(config, process.env.VIKUNJA_READ_TOKEN, inspect ? args[3] : undefined);
     }
   } catch {
     // Never print credentials, raw task data, or local filesystem paths.
