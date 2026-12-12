@@ -10,6 +10,7 @@ var/manual-delete-*.json
 /var/conversation-history-sync.jsonl
 /var/conversation-history.json
 /vendor/
+/node_modules/
 /.cli-release/
 /.looping-cli-cutover.lock
 /var/state/run_*.json
