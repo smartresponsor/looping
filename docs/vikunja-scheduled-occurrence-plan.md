@@ -180,3 +180,22 @@ This is a read-only planning entry point, not a poller. It does not claim an
 occurrence, start a runner, write comments, or change tasks. Nothing invokes
 it automatically. Run `node tool/m8-vikunja-schedule-read-regression.mjs`
 for the isolated loopback HTTP qualification.
+
+### Inspect an operator allowlist in one pass
+
+Run `node tool/m8-vikunja-schedule-read.mjs --batch roster.json` with the same
+read-only token. The roster is a local operator-owned JSON object. Use one
+top-level `apiBase`; put each `taskId`, `projectId`, and its `metadata` (same
+shape as above) into the `tasks` array. Per-task endpoint overrides, duplicate
+task IDs even across projects, and empty or oversized rosters are rejected
+before any request.
+
+One pass reads up to 16 tasks with at most four requests at a time. It uses
+one host timestamp as the cutoff for every task, reports per-task statuses
+in configured order, and sorts due previews by UTC time then numeric task ID.
+If a task cannot be read or validated, the command exits nonzero with statuses
+only: a partial due list is never emitted. No pagination or discovery is
+performed and the snapshot is not an atomic view of concurrent Vikunja edits.
+The pass does not claim, dispatch, retry, or write anything.
+
+Run `node tool/m8-vikunja-schedule-batch-regression.mjs` for the local HTTP tests.

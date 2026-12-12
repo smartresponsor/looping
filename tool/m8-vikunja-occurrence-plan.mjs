@@ -13,6 +13,19 @@ const utcInstant=value=>{
   return Number.isFinite(ms) && new Date(ms).toISOString()===canonical?ms:null;
 };
 
+export function validVikunjaMetadata(metadata) {
+  if(!onlyKeys(metadata,metadataKeys) || !validToken(metadata.workspace) ||
+      !validToken(metadata.component) || !validToken(metadata.promptRef) ||
+      (Object.hasOwn(metadata,'budget') && metadata.budget!==1) ||
+      metadata.outputPolicy!=='receipt_only' || typeof metadata.timeZone!=='string' ||
+      !/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)*$/.test(metadata.timeZone)){
+    return false;
+  }
+  try {new Intl.DateTimeFormat('en',{timeZone:metadata.timeZone});}
+  catch{return false;}
+  return true;
+}
+
 export function planVikunjaOccurrence(snapshot) {
   const outcome=(status,ok=false,details={})=>({ok,status,dispatched:false,...details});
   if(!onlyKeys(snapshot,snapshotKeys))return outcome('VIKUNJA_SNAPSHOT_INVALID');
@@ -27,15 +40,7 @@ export function planVikunjaOccurrence(snapshot) {
   if(due===null || due<=0)return outcome('VIKUNJA_DUE_DATE_INVALID');
   if(!Number.isSafeInteger(task.repeat_after) || task.repeat_after<0 ||
       ![0,1,2].includes(task.repeat_mode))return outcome('VIKUNJA_RECURRENCE_INVALID');
-  if(!onlyKeys(metadata,metadataKeys) || !validToken(metadata.workspace) ||
-      !validToken(metadata.component) || !validToken(metadata.promptRef) ||
-      (Object.hasOwn(metadata,'budget') && metadata.budget!==1) ||
-      metadata.outputPolicy!=='receipt_only' || typeof metadata.timeZone!=='string' ||
-      !/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)*$/.test(metadata.timeZone)){
-    return outcome('VIKUNJA_METADATA_INVALID');
-  }
-  try {new Intl.DateTimeFormat('en',{timeZone:metadata.timeZone});}
-  catch{return outcome('VIKUNJA_METADATA_INVALID');}
+  if(!validVikunjaMetadata(metadata))return outcome('VIKUNJA_METADATA_INVALID');
   if(due>clock)return outcome('VIKUNJA_OCCURRENCE_NOT_DUE',true);
   const scheduledAt=new Date(due).toISOString();
   return outcome('VIKUNJA_OCCURRENCE_PLAN_ONLY',true,{
