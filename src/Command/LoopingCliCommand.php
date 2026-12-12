@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Service\ChatGptLoopM5AtomicDispatchPlanner;
 use App\Service\ChatGptLoopRunnerContract;
 use App\Service\ChatGptLoopRunnerDispatcherContract;
 use Symfony\Component\Console\Command\Command;
@@ -50,6 +51,7 @@ final class LoopingCliCommand extends Command
                 'component', 'location', 'current-chat-url',
                 'max-auto-iterations', 'plan-only',
             ],
+            'chatgpt-loop:atomic-preview' => ['stage'],
             'chatgpt-loop:contract' => [],
             'chatgpt-loop:dispatcher-contract' => [],
         ];
@@ -58,6 +60,9 @@ final class LoopingCliCommand extends Command
     protected function configure(): void
     {
         $this->setDescription('Looping CLI compatibility entrypoint (workflow runtime is unchanged).');
+        if ($this->getName() === 'chatgpt-loop:atomic-preview') {
+            $this->setDescription('Preview an atomic stage from JSON state on stdin; never dispatches.');
+        }
         foreach ($this->options as $option) {
             // Legacy CLI accepts both --name and --name=value forms.
             $this->addOption($option, null, InputOption::VALUE_OPTIONAL);
@@ -71,12 +76,35 @@ final class LoopingCliCommand extends Command
         $args = array_slice($_SERVER['argv'] ?? [], 2);
 
         return match ($this->getName()) {
+            'chatgpt-loop:atomic-preview' => $this->atomicPreview($input, $output),
             'chatgpt-loop:run' => (new ChatGptLoopRunCommand($this->projectDir))->run($args),
             'chatgpt-loop:adopt-current-chat' => (new ChatGptLoopAdoptCurrentChatCommand($this->projectDir))->run($args),
             'chatgpt-loop:contract' => $this->emitContract((new ChatGptLoopRunnerContract())->describe()),
             'chatgpt-loop:dispatcher-contract' => $this->emitContract((new ChatGptLoopRunnerDispatcherContract())->describe()),
             default => Command::FAILURE,
         };
+    }
+
+    private function atomicPreview(InputInterface $input, OutputInterface $output): int
+    {
+        $stage = $input->getOption('stage');
+        if (!is_string($stage) || trim($stage) === '') {
+            $result = ['ok' => false, 'status' => 'ATOMIC_PREVIEW_STAGE_REQUIRED'];
+        } else {
+            $raw = stream_get_contents(STDIN, 1048577);
+            try {
+                if ($raw === false || strlen($raw) > 1048576 || !str_starts_with(ltrim($raw), '{')) {
+                    throw new \JsonException('Expected a bounded JSON object.');
+                }
+                $state = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+                $result = (new ChatGptLoopM5AtomicDispatchPlanner())->preview($stage, $state);
+            } catch (\JsonException) {
+                $result = ['ok' => false, 'status' => 'ATOMIC_PREVIEW_STATE_INVALID'];
+            }
+        }
+
+        $output->writeln(json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), OutputInterface::OUTPUT_RAW);
+        return $result['ok'] === true ? Command::SUCCESS : Command::FAILURE;
     }
 
     private function emitContract(array $contract): int
