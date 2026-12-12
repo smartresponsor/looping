@@ -199,3 +199,20 @@ performed and the snapshot is not an atomic view of concurrent Vikunja edits.
 The pass does not claim, dispatch, retry, or write anything.
 
 Run `node tool/m8-vikunja-schedule-batch-regression.mjs` for the local HTTP tests.
+
+For an operator view that also consults the existing private Linux claim
+ledger, run:
+
+```sh
+node tool/m8-vikunja-schedule-read.mjs --batch roster.json --ledger /absolute/private/ledger
+```
+
+This version shows due tasks with markers as `claimMarker: "present"`
+(including interrupted or unreadable marker contents) and excludes those
+tasks from the due preview. If the ledger cannot be checked, it returns
+nonzero with no due preview. It never reads marker contents or creates
+or deletes any files. `not_observed` is a point-in-time observation, not
+permission to dispatch or proof that another process has not since won
+the claim. Use the same stable, trusted ledger that the actual claimant
+would use; a later dispatcher would still need to win the atomic claim
+and satisfy the independent target/admission requirements.
