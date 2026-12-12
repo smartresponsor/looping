@@ -4,6 +4,7 @@ import {open} from 'node:fs/promises';
 import {isAbsolute,join} from 'node:path';
 import {planBoundVikunjaReceipt} from './m8-vikunja-receipt-plan.mjs';
 import {planVikunjaWriteback} from './m8-vikunja-writeback-plan.mjs';
+import {hasCompleteVikunjaClaim} from './m8-vikunja-occurrence-claim.mjs';
 
 async function reservePost(ledgerDir,attempt) {
   if(typeof ledgerDir!=='string' || !isAbsolute(ledgerDir))throw Error('VIKUNJA_WRITEBACK_LEDGER_INVALID');
@@ -39,7 +40,11 @@ export async function executeVikunjaWriteback({
     return finish('VIKUNJA_WRITEBACK_ADAPTER_INVALID');
   const bound=planBoundVikunjaReceipt(preview);
   if(!bound.ok)return finish(bound.status);
-  const {taskId}=bound.receipt;
+  const {taskId,occurrenceId}=bound.receipt;
+  try {
+    if(!await hasCompleteVikunjaClaim(occurrenceId,ledgerDir))
+      return finish('VIKUNJA_WRITEBACK_COMPLETE_CLAIM_REQUIRED');
+  } catch {return finish('VIKUNJA_WRITEBACK_CLAIM_UNAVAILABLE');}
   const inspect=async attempt=>{
     const pages=await listPages(taskId);
     return planVikunjaWriteback({preview,observation:{taskId,authorId,pages,attempt}});

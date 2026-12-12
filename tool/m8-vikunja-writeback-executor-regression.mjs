@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises';
+import {mkdtemp,readFile,readdir,rm,symlink,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {executeVikunjaWriteback} from './m8-vikunja-writeback-executor.mjs';
+import {claimVikunjaOccurrence} from './m8-vikunja-occurrence-claim.mjs';
 
 const occurrenceId='vikunja:42:2026-11-01T06:30:00.000Z';
 const occurrence={
@@ -26,13 +27,13 @@ const preview={occurrence,runnerOccurrenceId:occurrenceId,binding,
 const page=(items=[],total=items.length,total_pages=1,index=1)=>({page:index,items,total,total_pages});
 const makeInput=(ledgerDir,options={})=>{
  const rows=[];
- let calls=0;
- return {count:()=>calls,input:{preview,authorId:12,ledgerDir,writeEnabled:true,
-   listPages:async task=>{assert.equal(task,42);return [page([...rows])];},
+ let calls=0,reads=0;
+ return {count:()=>calls,reads:()=>reads,input:{preview,authorId:12,ledgerDir,writeEnabled:true,
+   listPages:async task=>{++reads;assert.equal(task,42);return [page([...rows])];},
    postComment:async p=>{
       ++calls;
       assert.equal(p.taskId,42);
-      const [name]=await readdir(ledgerDir);
+      const [name]=(await readdir(ledgerDir)).filter(name=>name.endsWith('.vikunja-post'));
       const record=JSON.parse(await readFile(join(ledgerDir,name),'utf8'));
       assert.equal(record.phase,'attempt_recorded');
       assert.equal(record.occurrenceId,occurrenceId);
@@ -45,7 +46,31 @@ if(process.platform==='linux'){
  const good=await mkdtemp(join(tmpdir(),'m8-post-good-'));
  const missed=await mkdtemp(join(tmpdir(),'m8-post-missed-'));
  const partial=await mkdtemp(join(tmpdir(),'m8-post-partial-'));
+ const unclaimed=await mkdtemp(join(tmpdir(),'m8-post-unclaimed-'));
  try {
+   const denied=makeInput(unclaimed);
+   const claimName=createHash('sha256').update(occurrenceId).digest('hex')+'.claim';
+   const claimPath=join(unclaimed,claimName);
+   const verifyDenied=async()=>{
+     const result=await executeVikunjaWriteback(denied.input);
+     assert.equal(result.status,'VIKUNJA_WRITEBACK_COMPLETE_CLAIM_REQUIRED');
+     assert.equal(denied.count(),0);
+     assert.equal(denied.reads(),0);
+     assert(!(await readdir(unclaimed)).some(name=>name.endsWith('.vikunja-post')));
+   };
+   await verifyDenied();
+   await writeFile(claimPath,'',{mode:0o600});
+   await verifyDenied();
+   await writeFile(claimPath,JSON.stringify({schemaVersion:1,occurrenceId:occurrenceId.replace('42','43')})+'\n');
+   await verifyDenied();
+   await rm(claimPath);
+   for(const path of [good,missed,partial])
+     assert.equal((await claimVikunjaOccurrence(occurrence,path)).claimed,true);
+   await symlink(join(good,claimName),claimPath);
+   await verifyDenied();
+   assert.equal((await executeVikunjaWriteback({...denied.input,ledgerDir:join(unclaimed,'absent')})).status,
+     'VIKUNJA_WRITEBACK_CLAIM_UNAVAILABLE');
+   assert.equal(denied.reads(),0);
    const live=makeInput(good);
    assert.equal((await executeVikunjaWriteback({...live.input,writeEnabled:false})).status,'VIKUNJA_WRITEBACK_DISABLED');
    assert.equal(live.count(),0);
@@ -70,7 +95,7 @@ if(process.platform==='linux'){
    assert.equal((await executeVikunjaWriteback(interrupted.input)).status,'VIKUNJA_WRITEBACK_RECONCILIATION_REQUIRED');
    assert.equal(interrupted.count(),0);
    console.log('M8_VIKUNJA_WRITEBACK_EXECUTOR_PASS');
- } finally {await Promise.all([good,missed,partial].map(path=>rm(path,{recursive:true,force:true})));}
+ } finally {await Promise.all([good,missed,partial,unclaimed].map(path=>rm(path,{recursive:true,force:true})));}
 } else {
  assert.equal((await executeVikunjaWriteback({writeEnabled:true})).status,'VIKUNJA_WRITEBACK_PLATFORM_UNSUPPORTED');
  console.log('M8_VIKUNJA_WRITEBACK_EXECUTOR_PLATFORM_DENIAL_PASS');

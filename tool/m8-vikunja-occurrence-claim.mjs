@@ -5,6 +5,7 @@ import {isAbsolute,join} from 'node:path';
 import {planVikunjaOccurrence} from './m8-vikunja-occurrence-plan.mjs';
 
 const markerName=occurrenceId=>createHash('sha256').update(occurrenceId).digest('hex')+'.claim';
+const markerContent=occurrenceId=>JSON.stringify({schemaVersion:1,occurrenceId})+'\n';
 
 async function openPrivateLedger(ledgerDir) {
   if(typeof ledgerDir!=='string' || !isAbsolute(ledgerDir))
@@ -46,6 +47,37 @@ export async function inspectVikunjaClaims(occurrenceIds, ledgerDir) {
   } finally {await dir.close();}
 }
 
+// A reservation marker alone does not authenticate an actual browser run.
+// Unlike the duplicate gate, writeback requires complete, exact marker bytes.
+export async function hasCompleteVikunjaClaim(occurrenceId, ledgerDir) {
+  if(process.platform!=='linux')return false;
+  const dir=await openPrivateLedger(ledgerDir);
+  try {
+    let file;
+    try {
+      file=await open(join(ledgerDir,markerName(occurrenceId)),
+        constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+    } catch(error) {
+      if(error?.code==='ENOENT' || error?.code==='ELOOP')return false;
+      throw error;
+    }
+    try {
+      const expected=Buffer.from(markerContent(occurrenceId));
+      const stat=await file.stat();
+      if(!stat.isFile() || stat.uid!==process.geteuid() || (stat.mode&0o7777)!==0o600 ||
+          stat.nlink!==1 || stat.size!==expected.length)return false;
+      const observed=Buffer.alloc(expected.length+1);
+      let length=0;
+      while(length<observed.length) {
+        const {bytesRead}=await file.read(observed,length,observed.length-length,length);
+        if(bytesRead===0)break;
+        length+=bytesRead;
+      }
+      return observed.subarray(0,length).equals(expected);
+    } finally {await file.close();}
+  } finally {await dir.close();}
+}
+
 // Offline local claim primitive only. The caller must provision a stable,
 // private ledger on one local Linux filesystem before use. No live adapter.
 export async function claimVikunjaOccurrence(snapshot, ledgerDir) {
@@ -66,7 +98,7 @@ export async function claimVikunjaOccurrence(snapshot, ledgerDir) {
     // Existence blocks another claim even if the writer exits before the
     // record is complete. Never remove or reissue an ambiguous claim here.
     try {
-      await claim.writeFile(JSON.stringify({schemaVersion:1,occurrenceId:plan.occurrenceId})+'\n');
+      await claim.writeFile(markerContent(plan.occurrenceId));
       await claim.sync();
     } finally {await claim.close();}
     await dir.sync();
