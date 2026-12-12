@@ -224,3 +224,20 @@ marker still prevents a second claim, but does not authorize writeback.
 The gate proves only that the expected local record is present. It does not
 authenticate browser evidence or replace operator consent, audience checks,
 an independently observed new-chat binding, or the one-POST journal.
+
+## Offline fresh-run acceptance fixture
+
+On Linux, run `node tool/m8-vikunja-fresh-run-offline-regression.mjs`.
+A disposable loopback fixture simulates a due Vikunja task, an empty composer
+and one new chat. Separate processes verify the local occurrence claim, match
+the observed target and first prompt, and reconcile a receipt whose HTTP
+response was lost after it was stored. A restarted process cannot submit or
+post again. A changed target produces no comment even on restart. If no
+answer was captured, the receipt says submitted only, not completed.
+
+This qualifies the component handoffs, not a native browser lease or a real
+ChatGPT session. It does not enable a timer or remove
+`SCHEDULED_ATOMIC_TARGET_TRANSPORT_NOT_ACTIVATED`. For native acceptance use a
+dedicated, explicitly authorized test task and one isolated tab, prove its
+identity before draft and after submit, and stop without retry on any
+ambiguous submit. Do not use the legacy combined command as a substitute.
