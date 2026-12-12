@@ -19,7 +19,22 @@ function resolveConsoleMcpRoot() {
 }
 
 async function loadConsoleMcpSdk() {
-  const sdkRoot = path.join(resolveConsoleMcpRoot(), "node_modules", "@modelcontextprotocol", "sdk");
+  // An explicit trusted Console installation retains precedence. Otherwise
+  // use Looping's own locked dependency; the sibling is a legacy fallback.
+  const projectRoot = fileURLToPath(new URL("../", import.meta.url));
+  const localSdkRoot = path.join(projectRoot, "node_modules", "@modelcontextprotocol", "sdk");
+  let sdkRoot;
+  if (process.env.LOOPING_CONSOLE_MCP_ROOT !== undefined) {
+    sdkRoot = path.join(resolveConsoleMcpRoot(), "node_modules", "@modelcontextprotocol", "sdk");
+  } else {
+    try {
+      await fs.lstat(localSdkRoot);
+      sdkRoot = localSdkRoot;
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw new Error("LOOPING_CONSOLE_MCP_SDK_UNAVAILABLE");
+      sdkRoot = path.join(resolveConsoleMcpRoot(), "node_modules", "@modelcontextprotocol", "sdk");
+    }
+  }
   try {
     const metadata = JSON.parse(await fs.readFile(path.join(sdkRoot, "package.json"), "utf8"));
     if (metadata.name !== "@modelcontextprotocol/sdk" || typeof metadata.version !== "string") {
