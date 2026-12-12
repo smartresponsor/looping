@@ -12,18 +12,32 @@ final class ChatGptLoopM5AtomicDispatchPlanner
             return $this->blocked('M5_ATOMIC_DISPATCH_CUTOVER_GATE_CLOSED');
         }
 
+        $preview = $this->preview($stage, $state);
+        if (!$preview['ok']) {
+            return $this->blocked($preview['status']);
+        }
+
+        $plan = $preview['candidate'];
+        $plan['authorityMode'] = 'm5_opt_in';
+
+        return ['ok' => true, 'status' => 'M5_ATOMIC_DISPATCH_PLAN_READY', 'authoritative' => false, 'runtimeEffect' => 'none', 'stage' => $stage, 'runnerExecutionPlan' => $plan];
+    }
+
+    /** Pure planning: never returns a runnerExecutionPlan or dispatch authority. */
+    public function preview(string $stage, array $state): array
+    {
         $taskId = $this->string($state['taskId'] ?? $state['task_id'] ?? null);
         $targetId = $this->string($state['targetId'] ?? $state['target_id'] ?? null);
         $chatId = $this->string($state['chatId'] ?? $state['chat_id'] ?? null);
         $ports = $state['ports'] ?? null;
         if ($ports !== [9224] || $targetId === null || preg_match('/^[A-Fa-f0-9]{32}$/D', $targetId) !== 1) {
-            return $this->blocked('M5_ATOMIC_EXACT_VISIBLE_TARGET_REQUIRED');
+            return $this->previewBlocked('M5_ATOMIC_EXACT_VISIBLE_TARGET_REQUIRED');
         }
         if ($chatId !== null && preg_match('/^[A-Fa-f0-9-]{36}$/D', $chatId) !== 1) {
-            return $this->blocked('M5_ATOMIC_CHAT_ID_INVALID');
+            return $this->previewBlocked('M5_ATOMIC_CHAT_ID_INVALID');
         }
         if ($stage === 'prompt_submit' && (preg_match('/^[a-f0-9]{64}$/D', (string) ($state['draftHash'] ?? '')) !== 1)) {
-            return $this->blocked('M5_ATOMIC_SUBMIT_EVIDENCE_REQUIRED');
+            return $this->previewBlocked('M5_ATOMIC_SUBMIT_EVIDENCE_REQUIRED');
         }
         $timeoutMs = max(250, min(10000, (int) ($state['timeoutMs'] ?? 3000)));
 
@@ -56,10 +70,10 @@ final class ChatGptLoopM5AtomicDispatchPlanner
         };
 
         if ($plan === null) {
-            return $this->blocked('M5_ATOMIC_DISPATCH_STATE_INCOMPLETE');
+            return $this->previewBlocked('M5_ATOMIC_DISPATCH_STATE_INCOMPLETE');
         }
 
-        return ['ok' => true, 'status' => 'M5_ATOMIC_DISPATCH_PLAN_READY', 'authoritative' => false, 'runtimeEffect' => 'none', 'stage' => $stage, 'runnerExecutionPlan' => $plan];
+        return ['ok' => true, 'status' => 'M5_ATOMIC_DISPATCH_PREVIEW_READY', 'authoritative' => false, 'runtimeEffect' => 'none', 'stage' => $stage, 'candidate' => $plan];
     }
 
     private function capture(string $tool, ?string $taskId, ?string $chatId, ?string $targetId, array $ports, int $timeoutMs, array $state): ?array
@@ -82,7 +96,12 @@ final class ChatGptLoopM5AtomicDispatchPlanner
 
     private function contract(string $tool, array $arguments, string $mutation): array
     {
-        return ['tool' => $tool, 'arguments' => $arguments, 'mutation' => $mutation, 'authorityMode' => 'm5_opt_in'];
+        return ['tool' => $tool, 'arguments' => $arguments, 'mutation' => $mutation];
+    }
+
+    private function previewBlocked(string $status): array
+    {
+        return ['ok' => false, 'status' => $status, 'authoritative' => false, 'runtimeEffect' => 'none', 'candidate' => null];
     }
 
     private function blocked(string $status): array
