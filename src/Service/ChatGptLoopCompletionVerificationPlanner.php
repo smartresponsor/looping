@@ -29,7 +29,7 @@ final class ChatGptLoopCompletionVerificationPlanner
                 'mutation' => 'read',
             ],
             [
-                'tool' => 'read_.repo.git.branch.status',
+                'tool' => 'read_.git.branch.status',
                 'arguments' => ['workspacePath' => $workspacePath],
                 'mutation' => 'read',
             ],
