@@ -67,7 +67,7 @@ const atomicTools = new Set([
   "read_.runtime.php.server.status",
   "read_.runtime.mobile.edge.server.status",
   "read_.runtime.visual.gallery.server.status",
-  "read_.repo.git.branch.status",
+  "read_.git.branch.status",
   "read_.repo.implementation.run.capture",
   "read_.repo.gate.check.run",
   "read_.repo.memory.graph.plan",

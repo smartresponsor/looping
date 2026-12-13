@@ -19,7 +19,7 @@ $plan = $planner->plan([
 assert($plan['status'] === 'COMPLETION_VERIFICATION_PLAN_BLOCKED');
 assert($plan['readyForM5Execution'] === false);
 assert($plan['contracts'][0]['tool'] === 'read_.repo.workspace.status');
-assert($plan['contracts'][1]['tool'] === 'read_.repo.git.branch.status');
+assert($plan['contracts'][1]['tool'] === 'read_.git.branch.status');
 assert($plan['contracts'][2]['tool'] === 'read_.repo.implementation.run.capture');
 assert($plan['contracts'][2]['arguments']['checkNames'][0] === 'composer_validate');
 assert($plan['contracts'][3]['tool'] === 'read_.repo.gate.check.run');

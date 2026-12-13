@@ -28,7 +28,7 @@ $defaultAtomicBlock = substr($source, $atomicStart, $atomicEnd - $atomicStart);
 assert(!str_contains($defaultAtomicBlock, 'write.browser.session.open'));
 assert(!str_contains($defaultAtomicBlock, 'write.browser.session.input.draft'));
 assert(!str_contains($defaultAtomicBlock, 'write.browser.session.submit'));
-assert(str_contains($defaultAtomicBlock, 'read_.repo.git.branch.status'));
+assert(str_contains($defaultAtomicBlock, 'read_.git.branch.status'));
 assert(str_contains($defaultAtomicBlock, 'read_.repo.implementation.run.capture'));
 assert(str_contains($defaultAtomicBlock, 'read_.repo.gate.check.run'));
 assert(str_contains($defaultAtomicBlock, 'read_.repo.file.bundle.read'));
