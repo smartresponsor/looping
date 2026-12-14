@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use App\Service\ChatGptLoopShadowDecisionProjector;
-use App\Service\ChatGptLoopShadowRecoveryProjector;
-use App\Service\ChatGptLoopShadowStateProjector;
+use App\Looping\Service\ChatGptLoopShadowDecisionProjector;
+use App\Looping\Service\ChatGptLoopShadowRecoveryProjector;
+use App\Looping\Service\ChatGptLoopShadowStateProjector;
 
 require dirname(__DIR__) . '/src/Service/ChatGptLoopShadowDecisionProjector.php';
 require dirname(__DIR__) . '/src/Service/ChatGptLoopShadowRecoveryProjector.php';

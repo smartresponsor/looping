@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use App\Service\ChatGptLoopActionMarkerRouter;
-use App\Service\ChatGptLoopCompletionVerificationContract;
-use App\Service\ChatGptLoopOrchestrationReceiptNormalizer;
-use App\Service\ChatGptLoopShadowDecisionProjector;
-use App\Service\ChatGptLoopShadowParityEvaluator;
-use App\Service\ChatGptLoopShadowRecoveryProjector;
-use App\Service\ChatGptLoopShadowStateProjector;
+use App\Looping\Service\ChatGptLoopActionMarkerRouter;
+use App\Looping\Service\ChatGptLoopCompletionVerificationContract;
+use App\Looping\Service\ChatGptLoopOrchestrationReceiptNormalizer;
+use App\Looping\Service\ChatGptLoopShadowDecisionProjector;
+use App\Looping\Service\ChatGptLoopShadowParityEvaluator;
+use App\Looping\Service\ChatGptLoopShadowRecoveryProjector;
+use App\Looping\Service\ChatGptLoopShadowStateProjector;
 
 require dirname(__DIR__) . '/src/Service/ChatGptLoopCleanupSignalParser.php';
 require dirname(__DIR__) . '/src/Service/ChatGptLoopActionMarkerRouter.php';

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Service\ChatGptLoopSemanticDecisionRouter;
+use App\Looping\Service\ChatGptLoopSemanticDecisionRouter;
 
 require dirname(__DIR__) . '/src/Service/ChatGptLoopSemanticDecisionRouter.php';
 

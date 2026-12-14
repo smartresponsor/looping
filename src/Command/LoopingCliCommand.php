@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Command;
+namespace App\Looping\Command;
 
-use App\Service\ChatGptLoopM5AtomicDispatchPlanner;
-use App\Service\ChatGptLoopRunnerContract;
-use App\Service\ChatGptLoopRunnerDispatcherContract;
+use App\Looping\Service\ChatGptLoopM5AtomicDispatchPlanner;
+use App\Looping\Service\ChatGptLoopRunnerContract;
+use App\Looping\Service\ChatGptLoopRunnerDispatcherContract;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
