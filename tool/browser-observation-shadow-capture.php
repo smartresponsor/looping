@@ -15,11 +15,12 @@ if (!is_string($inputPath) || !is_string($outputPath)) {
 }
 
 $input = json_decode(file_get_contents($inputPath), true, 512, JSON_THROW_ON_ERROR);
-$artifact = (new ChatGptLoopBrowserObservationProjector())->project(
-    is_array($input['probe'] ?? null) ? $input['probe'] : [],
-    is_array($input['step'] ?? null) ? $input['step'] : [],
-);
+$projector = new ChatGptLoopBrowserObservationProjector();
+$probe = is_array($input['probe'] ?? null) ? $input['probe'] : [];
+$step = is_array($input['step'] ?? null) ? $input['step'] : [];
+$artifact = $projector->project($probe, $step);
 $authoritative = is_array($input['authoritative'] ?? null) ? $input['authoritative'] : [];
+$artifact['probeOnlyComparison'] = $projector->compareProbeOnly($probe, $step, $authoritative);
 $differences = [];
 foreach (['readyForCapture', 'quietEmptyBinding'] as $field) {
     if (array_key_exists($field, $authoritative) && is_bool($authoritative[$field]) && $artifact[$field] !== $authoritative[$field]) {
