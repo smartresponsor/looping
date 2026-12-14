@@ -76,6 +76,71 @@ final class ChatGptLoopM5AtomicDispatchPlanner
         return ['ok' => true, 'status' => 'M5_ATOMIC_DISPATCH_PREVIEW_READY', 'authoritative' => false, 'runtimeEffect' => 'none', 'stage' => $stage, 'candidate' => $plan];
     }
 
+    /**
+     * Preview one completed watch call in the consumer's existing step budget.
+     * No dispatch, binding changes, or completion authority is granted here.
+     * The caller supplies the state used to plan that exact observation.
+     */
+    public function previewWatchTransition(array $state, array $receipt, int $remainingSteps): array
+    {
+        $remaining = max(0, $remainingSteps - 1);
+        $result = static fn (string $status, ?string $stage = null, array $cursor = [], ?array $candidate = null): array => [
+            'status' => $status, 'authoritative' => false, 'runtimeEffect' => 'none',
+            'remainingSteps' => $remaining, 'nextStage' => $stage, 'cursor' => $cursor,
+            'candidate' => $candidate,
+        ];
+        if ($remainingSteps <= 0) return $result('WATCH_BUDGET_EXHAUSTED');
+        $plan = $this->preview('answer_watch', $state);
+        $args = $plan['candidate']['arguments'] ?? [];
+        if (!$plan['ok'] || ($args['requireChatId'] ?? false) !== true
+            || !array_key_exists('baselineAssistantHash', $state)) {
+            return $result('WATCH_STATE_INCOMPLETE');
+        }
+        $selected = $receipt['selected'] ?? [];
+        $context = $receipt['context_update'] ?? [];
+        $probe = $receipt['probe'] ?? [];
+        $decision = $receipt['decision'] ?? [];
+        if (($receipt['ok'] ?? false) !== true || !is_array($selected) || !is_array($context)
+            || !is_array($probe) || !is_array($decision)) return $result('WATCH_OBSERVATION_REJECTED');
+        if (($selected['id'] ?? null) !== $args['expectedTargetId']
+            || ($selected['port'] ?? null) !== $args['ports'][0]
+            || ($selected['chat_id'] ?? null) !== $args['preferredChatId']
+            || ($context['chatId'] ?? null) !== $args['preferredChatId']) {
+            return $result('WATCH_IDENTITY_MISMATCH');
+        }
+        $attempt = $args['attempt'] ?? 0;
+        if (($probe['attempt'] ?? null) !== $attempt || ($context['attempt'] ?? null) !== $attempt + 1) {
+            return $result('WATCH_CURSOR_MISMATCH');
+        }
+        $cursor = ['attempt' => $context['attempt']];
+        foreach ([
+            'previousAssistantHash' => 'lastSeenAssistantHash', 'previousTextLength' => 'lastSeenTextLength',
+            'previousTailHash' => 'lastSeenTailHash', 'previousOutlineHash' => 'lastSeenOutlineHash',
+            'previousOutlineSectionCount' => 'lastSeenOutlineSectionCount', 'previousScrollHeight' => 'lastSeenScrollHeight',
+            'lastProgressAt' => 'lastProgressAt',
+        ] as $key => $source) {
+            if (!array_key_exists($source, $context)) return $result('WATCH_CURSOR_INCOMPLETE');
+            $cursor[$key] = $context[$source];
+        }
+        if (!array_key_exists('latest_assistant_hash', $probe)
+            || $probe['latest_assistant_hash'] !== $cursor['previousAssistantHash']) {
+            return $result('WATCH_CURSOR_MISMATCH');
+        }
+        $next = array_replace($state, $cursor);
+        if (!$this->preview('answer_watch', $next)['ok']) return $result('WATCH_CURSOR_INVALID');
+        if ($remaining === 0) return $result('WATCH_BUDGET_EXHAUSTED', null, $cursor);
+        $action = $decision['next_action'] ?? null;
+        if (!in_array($action, ['WAIT_AND_PROBE', 'RUN_STABLE_CAPTURE'], true)) {
+            return $result('WATCH_DECISION_REVIEW_REQUIRED', null, $cursor);
+        }
+        $hash = $cursor['previousAssistantHash'];
+        $ready = $action === 'RUN_STABLE_CAPTURE' && is_string($hash) && $hash !== ''
+            && $hash !== $state['baselineAssistantHash'];
+        $stage = $ready ? 'answer_settle' : 'answer_watch';
+        $candidate = $this->preview($stage, $next)['candidate'];
+        return $result($ready ? 'WATCH_SETTLE_CANDIDATE' : 'WATCH_CONTINUE_CANDIDATE', $stage, $cursor, $candidate);
+    }
+
     private function capture(string $tool, ?string $taskId, ?string $chatId, ?string $targetId, array $ports, int $timeoutMs, array $state): ?array
     {
         if ($taskId === null || $targetId === null) return null;
