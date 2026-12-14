@@ -208,10 +208,10 @@ switch ($Command) {
         }
         $Component = [string]$Args[1]
         $MaxIterations = 3
-        if ($Args.Count -ge 3 -and [string]$Args[2] -match '^M([1-9][0-9]?)$') {
+        if ($Args.Count -ge 3 -and [string]$Args[2] -match '^M([1-9][0-9]?|100)$') {
             $MaxIterations = [int]$Matches[1]
         } elseif ($Args.Count -ge 3) {
-            Write-Error 'Iteration budget must use M<number>, for example M13.'
+            Write-Error 'Iteration budget must use M1 through M100, for example M13.'
             exit 2
         }
         $ExistingLocation = [string]$Args[3]
