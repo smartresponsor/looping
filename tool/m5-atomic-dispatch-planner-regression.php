@@ -28,6 +28,43 @@ $watch = $planner->plan($gate, 'answer_watch', $base);
 assert($watch['runnerExecutionPlan']['tool'] === 'read_.browser.chatgpt.watch.probe');
 assert($watch['runnerExecutionPlan']['arguments']['expectedTargetId'] === str_repeat('a', 32));
 assert($watch['runnerExecutionPlan']['arguments']['taskClass'] === 'normal_answer');
+// The watch cursor is consumer-owned; optional fields retain exact values.
+$cursor = [
+    'sentAt' => '2026-12-13T10:00:00Z',
+    'baselineAssistantHash' => str_repeat('b', 64),
+    'previousAssistantHash' => str_repeat('c', 64),
+    'previousTailHash' => str_repeat('d', 64),
+    'previousOutlineHash' => str_repeat('e', 64),
+    'lastProgressAt' => '2026-12-13T10:00:01Z',
+    'attempt' => 2,
+    'previousTextLength' => 0,
+    'previousOutlineSectionCount' => 3,
+    'previousScrollHeight' => 640,
+];
+$watchWithCursor = $planner->preview('answer_watch', $base + $cursor);
+assert($watchWithCursor['ok'] === true);
+foreach ($cursor as $key => $value) {
+    assert($watchWithCursor['candidate']['arguments'][$key] === $value);
+    assert(!array_key_exists($key, $watch['runnerExecutionPlan']['arguments']));
+}
+assert($watchWithCursor['candidate']['arguments']['preferredChatId'] === $base['chatId']);
+assert($watchWithCursor['candidate']['arguments']['expectedTargetId'] === $base['targetId']);
+assert($watchWithCursor['candidate']['arguments']['requireChatId'] === true);
+assert($planner->plan([], 'answer_watch', $base + $cursor)['runnerExecutionPlan'] === null);
+foreach ([
+    ['attempt' => -1], ['attempt' => 1001], ['attempt' => '2'],
+    ['previousTextLength' => -1], ['previousScrollHeight' => 9007199254740992],
+    ['previousOutlineSectionCount' => 1.5], ['baselineAssistantHash' => ' '],
+    ['previousTailHash' => false],
+] as $invalid) {
+    assert($planner->preview('answer_watch', $base + $invalid)['candidate'] === null);
+}
+$initialWatch = $planner->preview('answer_watch', $base + ['attempt' => 0, 'baselineAssistantHash' => null]);
+assert($initialWatch['candidate']['arguments']['attempt'] === 0);
+assert(!array_key_exists('baselineAssistantHash', $initialWatch['candidate']['arguments']));
+$settleWithCursor = $planner->preview('answer_settle', $base + $cursor);
+assert($settleWithCursor['candidate']['arguments']['baselineAssistantHash'] === $cursor['baselineAssistantHash']);
+assert(!array_key_exists('attempt', $settleWithCursor['candidate']['arguments']));
 $settle = $planner->plan($gate, 'answer_settle', $base);
 assert($settle['runnerExecutionPlan']['tool'] === 'read_.browser.chatgpt.answer.settle');
 foreach ([[9223], [9222,9223], [9223,9224], []] as $ports) {
