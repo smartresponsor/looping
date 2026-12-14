@@ -145,4 +145,51 @@ assert($planner->previewWatchTransition($watchState, $receipt, 1)['candidate'] =
 assert($planner->previewWatchTransition($watchState, $receipt, 0)['remainingSteps'] === 0);
 assert($planner->previewWatchTransition($watchState, array_replace($receipt, ['decision' => ['next_action' => 'RETRY_SUBMIT']]), 3)['candidate'] === null);
 
+// Exercise the actual existing shadow artifact CLI, not only the planner.
+$inputFile = tempnam(sys_get_temp_dir(), 'watch-input-');
+$outputFile = tempnam(sys_get_temp_dir(), 'watch-output-');
+assert(is_string($inputFile) && is_string($outputFile));
+$shadowInput = ['probe' => $receipt, 'step' => ['ok' => true, 'status' => 'WAITING'],
+    'authoritative' => ['readyForCapture' => false, 'quietEmptyBinding' => false]];
+$runCapture = static function (array $input) use ($inputFile, $outputFile): array {
+    file_put_contents($inputFile, json_encode($input, JSON_THROW_ON_ERROR));
+    $process = proc_open([PHP_BINARY, __DIR__ . '/browser-observation-shadow-capture.php',
+        '--input=' . $inputFile, '--output=' . $outputFile],
+        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    assert(is_resource($process));
+    fclose($pipes[0]);
+    $stdout = stream_get_contents($pipes[1]);
+    $stderr = stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    assert(proc_close($process) === 0, $stderr);
+    $result = json_decode($stdout, true, 512, JSON_THROW_ON_ERROR);
+    assert(array_keys($result) === ['ok', 'status', 'parityStatus', 'state', 'output']);
+    return json_decode(file_get_contents($outputFile), true, 512, JSON_THROW_ON_ERROR);
+};
+try {
+    $oldArtifact = $runCapture($shadowInput);
+    assert(!array_key_exists('watchTransitionPreview', $oldArtifact));
+    $watchContext = ['state' => $watchState, 'remainingStepsBeforeProbe' => 120,
+        'observedArguments' => $planner->preview('answer_watch', $watchState)['candidate']['arguments']];
+    $exactArtifact = $runCapture($shadowInput + ['watchContext' => $watchContext]);
+    $summary = $exactArtifact['watchTransitionPreview'];
+    assert($summary['status'] === 'WATCH_CONTINUE_CANDIDATE' && $summary['remainingSteps'] === 119);
+    assert($summary['actualRequestMatchesCandidate'] === true && $summary['authoritative'] === false);
+    assert($summary['runtimeEffect'] === 'none' && !array_key_exists('candidate', $summary));
+    unset($exactArtifact['watchTransitionPreview'], $exactArtifact['capturedAt'], $oldArtifact['capturedAt']);
+    assert($exactArtifact === $oldArtifact);
+    unset($watchContext['observedArguments']['ports']);
+    $legacyArtifact = $runCapture($shadowInput + ['watchContext' => $watchContext]);
+    assert($legacyArtifact['watchTransitionPreview']['actualRequestMatchesCandidate'] === false);
+    $wrongTarget = array_replace_recursive($shadowInput, ['probe' => ['selected' => ['port' => 9223]]]);
+    assert($runCapture($wrongTarget + ['watchContext' => $watchContext])['watchTransitionPreview']['status'] === 'WATCH_IDENTITY_MISMATCH');
+    assert($runCapture($shadowInput + ['watchContext' => []])['watchTransitionPreview']['status'] === 'WATCH_CONTEXT_INVALID');
+    $watchContext['remainingStepsBeforeProbe'] = 1;
+    assert($runCapture($shadowInput + ['watchContext' => $watchContext])['watchTransitionPreview']['status'] === 'WATCH_BUDGET_EXHAUSTED');
+} finally {
+    unlink($inputFile);
+    unlink($outputFile);
+}
+
 fwrite(STDOUT, "OK: M5 strict visible target planner and independent preview regression passed.\n");
