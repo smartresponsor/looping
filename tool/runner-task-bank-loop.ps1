@@ -542,7 +542,8 @@ function Write-LiveShadowBrowserObservationArtifact {
         [Parameter(Mandatory=$true)][string]$TaskId,
         [Parameter(Mandatory=$true)]$Probe,
         [Parameter(Mandatory=$true)]$Step,
-        [Parameter(Mandatory=$true)]$Authoritative
+        [Parameter(Mandatory=$true)]$Authoritative,
+        $WatchContext = $null
     )
 
     Ensure-Dir $ParityDir
@@ -550,7 +551,9 @@ function Write-LiveShadowBrowserObservationArtifact {
     $InputPath = Join-Path $ParityDir ($TaskId + '-' + $Id + '.browser-observation.input.json')
     $OutputPath = Join-Path $ParityDir ($TaskId + '-' + $Id + '.browser-observation.parity.json')
     $CaptureScript = Join-Path $Root 'tool/browser-observation-shadow-capture.php'
-    Write-JsonFile -Value ([pscustomobject][ordered]@{ probe = $Probe; step = $Step; authoritative = $Authoritative }) -Path $InputPath
+    $ShadowInput = [ordered]@{ probe = $Probe; step = $Step; authoritative = $Authoritative }
+    if ($null -ne $WatchContext) { $ShadowInput['watchContext'] = $WatchContext }
+    Write-JsonFile -Value ([pscustomobject]$ShadowInput) -Path $InputPath
 
     try {
         $Raw = & php $CaptureScript "--input=$InputPath" "--output=$OutputPath" 2>&1
@@ -782,6 +785,36 @@ while ($true) {
         if ($Task.lastSeenOutlineHash) { $ProbeArgs.previousOutlineHash = $Task.lastSeenOutlineHash }
         if ($Task.lastSeenScrollHeight -gt 0) { $ProbeArgs.previousScrollHeight = [int]$Task.lastSeenScrollHeight }
         if ($Task.lastProgressAt) { $ProbeArgs.lastProgressAt = $Task.lastProgressAt }
+        # Snapshot before the probe updates the task cursor. Diagnostic only:
+        # the legacy request is unchanged and may not equal the M5 candidate.
+        $WatchContext = $null
+        try {
+            $WatchState = [ordered]@{
+                taskId = $TaskId
+                targetId = $ProbeArgs.expectedTargetId
+                chatId = $Task.lockedChatId
+                ports = @($CdpPort)
+                maxMessages = $ProbeArgs.maxMessages
+                timeoutMs = $ProbeArgs.timeoutMs
+                taskClass = $ProbeArgs.taskClass
+            }
+            if ($Task.chatId -ne $Task.lockedChatId) { $WatchState['chatId'] = $null }
+            if ($Task.PSObject.Properties.Name -contains 'currentCycleBaselineAssistantHash') {
+                $WatchState['baselineAssistantHash'] = $Task.currentCycleBaselineAssistantHash
+            }
+            foreach ($Key in @('sentAt','attempt','previousAssistantHash','previousTextLength','previousTailHash','previousOutlineHash','previousScrollHeight','lastProgressAt')) {
+                if ($ProbeArgs.Contains($Key)) { $WatchState[$Key] = $ProbeArgs[$Key] }
+            }
+            $WatchStartStep = Get-OptionalProperty -InputObject $Task -Name 'currentInteractionStartStep'
+            if ($null -eq $WatchStartStep) { $WatchStartStep = 0 }
+            $WatchContext = [ordered]@{
+                state = $WatchState
+                observedArguments = $ProbeArgs
+                remainingStepsBeforeProbe = [Math]::Max(0, $MaxInternalStepsPerInteraction - ($InternalStepCount - [int]$WatchStartStep))
+            }
+        } catch {
+            $WatchContext = $null
+        }
         $Probe = Invoke-BridgeTool -Tool 'read_.browser.chatgpt.watch.probe' -Arguments $ProbeArgs -TaskId $TaskId
         $ToolsUsed += 'read_.browser.chatgpt.watch.probe'
         $InternalStepCount++
@@ -809,7 +842,7 @@ while ($true) {
         Write-Host ("progress " + ([ordered]@{ event = 'internalPoll'; tool = 'read_.browser.chatgpt.run.loop.step.summary'; status = $StepSummary.result.status; nextAction = $StepSummary.result.next_action; interactionCycleCount = $Task.interactionCount; internalStepCount = $InternalStepCount } | ConvertTo-Json -Depth 20 -Compress))
         $Ready = Test-CaptureReady -ProbeResult $Probe.result -StepResult $StepSummary.result
         $QuietEmptyBinding = Test-QuietEmptyCaptureBinding -ProbeResult $Probe.result -StepResult $StepSummary.result
-        $ShadowObservation = Write-LiveShadowBrowserObservationArtifact -TaskId $TaskId -Probe $Probe.result -Step $StepSummary.result -Authoritative ([ordered]@{ readyForCapture = [bool]$Ready; quietEmptyBinding = [bool]$QuietEmptyBinding })
+        $ShadowObservation = Write-LiveShadowBrowserObservationArtifact -TaskId $TaskId -Probe $Probe.result -Step $StepSummary.result -Authoritative ([ordered]@{ readyForCapture = [bool]$Ready; quietEmptyBinding = [bool]$QuietEmptyBinding }) -WatchContext $WatchContext
         Write-Host ("progress " + ([ordered]@{ event = 'liveShadowBrowserObservation'; status = $ShadowObservation.status; state = $ShadowObservation.state; authoritative = $false; artifactPath = $ShadowObservation.path; interactionCycleCount = $Task.interactionCount; internalStepCount = $InternalStepCount } | ConvertTo-Json -Depth 20 -Compress))
         $InteractionStepStart = if ($null -ne (Get-OptionalProperty -InputObject $Task -Name 'currentInteractionStartStep')) { [int]$Task.currentInteractionStartStep } else { 0 }
         $InteractionStepCount = $InternalStepCount - $InteractionStepStart
