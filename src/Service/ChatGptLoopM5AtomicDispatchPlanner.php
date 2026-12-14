@@ -84,6 +84,20 @@ final class ChatGptLoopM5AtomicDispatchPlanner
         if ($tool === 'read_.browser.chatgpt.watch.probe') {
             $arguments['phase'] = 'reply_watch';
             $arguments['taskClass'] = $state['taskClass'] ?? 'normal_answer';
+            // The consumer retains a fixed interaction baseline and the cursor
+            // from its last accepted observation. Never reset the cursor here.
+            foreach (['sentAt', 'baselineAssistantHash', 'previousAssistantHash', 'previousTailHash', 'previousOutlineHash', 'lastProgressAt'] as $key) {
+                if (!isset($state[$key])) continue;
+                if (!is_string($state[$key]) || trim($state[$key]) === '') return null;
+                $arguments[$key] = $state[$key];
+            }
+            foreach (['attempt', 'previousTextLength', 'previousOutlineSectionCount', 'previousScrollHeight'] as $key) {
+                if (!isset($state[$key])) continue;
+                $value = $state[$key];
+                $maximum = $key === 'attempt' ? 1000 : 9007199254740991;
+                if (!is_int($value) || $value < 0 || $value > $maximum) return null;
+                $arguments[$key] = $value;
+            }
         }
         if ($tool === 'read_.browser.chatgpt.answer.settle') {
             $arguments['readinessProfile'] = $state['readinessProfile'] ?? 'rc_gate';
