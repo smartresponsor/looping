@@ -100,4 +100,49 @@ foreach (['chat_bind', 'prompt_submit', 'unknown'] as $stage) {
     assert(!array_key_exists('runnerExecutionPlan', $preview));
     assert($preview['status'] === $planner->plan($gate, $stage, [])['status']);
 }
+// Consumer-only transition: exact target, fixed baseline and one charged watch step.
+$watchState = $base + ['baselineAssistantHash' => str_repeat('b', 64), 'attempt' => 0];
+$receipt = [
+    'ok' => true, 'selected' => ['id' => $base['targetId'], 'chat_id' => $base['chatId'], 'port' => 9224],
+    'probe' => ['attempt' => 0, 'latest_assistant_hash' => str_repeat('c', 64)],
+    'context_update' => ['chatId' => $base['chatId'], 'attempt' => 1,
+        'lastSeenAssistantHash' => str_repeat('c', 64), 'lastSeenTextLength' => 10,
+        'lastSeenTailHash' => null, 'lastSeenOutlineHash' => 'outline',
+        'lastSeenOutlineSectionCount' => 1, 'lastSeenScrollHeight' => 500, 'lastProgressAt' => null],
+    'decision' => ['next_action' => 'WAIT_AND_PROBE'],
+];
+$transition = $planner->previewWatchTransition($watchState, $receipt, 120);
+assert($transition['status'] === 'WATCH_CONTINUE_CANDIDATE' && $transition['remainingSteps'] === 119);
+assert($transition['candidate']['arguments']['attempt'] === 1);
+assert($transition['candidate']['arguments']['baselineAssistantHash'] === $watchState['baselineAssistantHash']);
+assert($transition['candidate']['arguments']['previousAssistantHash'] === $receipt['probe']['latest_assistant_hash']);
+assert(!isset($transition['candidate']['arguments']['previousTailHash']));
+assert($transition['authoritative'] === false && $transition['runtimeEffect'] === 'none');
+assert(!isset($transition['runnerExecutionPlan']) && !isset($transition['candidate']['authorityMode']));
+$secondState = array_replace($watchState, $transition['cursor']);
+$second = array_replace_recursive($receipt, ['probe' => ['attempt' => 1],
+    'context_update' => ['attempt' => 2], 'decision' => ['next_action' => 'RUN_STABLE_CAPTURE']]);
+$ready = $planner->previewWatchTransition($secondState, $second, $transition['remainingSteps']);
+assert($ready['status'] === 'WATCH_SETTLE_CANDIDATE' && $ready['remainingSteps'] === 118);
+assert($ready['candidate']['tool'] === 'read_.browser.chatgpt.answer.settle');
+assert($ready['candidate']['arguments']['baselineAssistantHash'] === $watchState['baselineAssistantHash']);
+foreach ([null, $watchState['baselineAssistantHash']] as $hash) {
+    $stale = array_replace_recursive($second, ['probe' => ['latest_assistant_hash' => $hash],
+        'context_update' => ['lastSeenAssistantHash' => $hash]]);
+    assert($planner->previewWatchTransition($secondState, $stale, 2)['status'] === 'WATCH_CONTINUE_CANDIDATE');
+}
+foreach ([
+    ['selected' => ['id' => str_repeat('f', 32)]], ['selected' => ['port' => 9223]],
+    ['selected' => ['chat_id' => null]], ['context_update' => ['chatId' => 'other']],
+] as $wrong) {
+    $denied = $planner->previewWatchTransition($watchState, array_replace_recursive($receipt, $wrong), 3);
+    assert($denied['status'] === 'WATCH_IDENTITY_MISMATCH' && $denied['candidate'] === null && $denied['cursor'] === []);
+}
+assert($planner->previewWatchTransition($watchState, $second, 3)['status'] === 'WATCH_CURSOR_MISMATCH');
+assert($planner->previewWatchTransition($watchState, array_replace($receipt, ['ok' => false]), 3)['status'] === 'WATCH_OBSERVATION_REJECTED');
+assert($planner->previewWatchTransition($base, $receipt, 3)['status'] === 'WATCH_STATE_INCOMPLETE');
+assert($planner->previewWatchTransition($watchState, $receipt, 1)['candidate'] === null);
+assert($planner->previewWatchTransition($watchState, $receipt, 0)['remainingSteps'] === 0);
+assert($planner->previewWatchTransition($watchState, array_replace($receipt, ['decision' => ['next_action' => 'RETRY_SUBMIT']]), 3)['candidate'] === null);
+
 fwrite(STDOUT, "OK: M5 strict visible target planner and independent preview regression passed.\n");
