@@ -6,6 +6,10 @@ use App\Service\ChatGptLoopActionMarkerRouter;
 
 require dirname(__DIR__) . '/src/Service/ChatGptLoopActionMarkerRouter.php';
 
+// PCRE compilation or execution warnings are regression failures, not skipped rules.
+set_error_handler(static function (int $severity, string $message, string $file, int $line): never {
+    throw new ErrorException($message, 0, $severity, $file, $line);
+});
 $router = new ChatGptLoopActionMarkerRouter();
 
 $failDirty = $router->classify('PHPUnit failed. Worktree is dirty and needs commit.');
