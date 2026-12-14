@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Service\ChatGptLoopShadowAcceptanceProjector;
+use Loop\Service\ChatGptLoopShadowAcceptanceProjector;
 
 require dirname(__DIR__) . '/src/Service/ChatGptLoopShadowAcceptanceProjector.php';
 

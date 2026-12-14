@@ -6,14 +6,14 @@ declare(strict_types=1);
  * Copyright (c) 2025 Oleksandr Tishchenko / Marketing America Corp
  */
 
-namespace App\State;
+namespace Loop\State;
 
-use App\Dto\ChatGptNextAction;
-use App\Dto\ChatGptPromptDispatchRequest;
-use App\Dto\ChatGptPromptDispatchResult;
-use App\Dto\ChatGptTranscriptRef;
-use App\Entity\ChatGptLifecycleRun;
-use App\Entity\ChatGptTask;
+use Loop\Dto\ChatGptNextAction;
+use Loop\Dto\ChatGptPromptDispatchRequest;
+use Loop\Dto\ChatGptPromptDispatchResult;
+use Loop\Dto\ChatGptTranscriptRef;
+use Loop\Entity\ChatGptLifecycleRun;
+use Loop\Entity\ChatGptTask;
 
 final readonly class ChatGptTaskState
 {

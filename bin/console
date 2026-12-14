@@ -3,7 +3,7 @@
 
 declare(strict_types=1);
 
-use App\Command\LoopingCliCommand;
+use Loop\Command\LoopingCliCommand;
 use Symfony\Component\Console\Application;
 
 $root = dirname(__DIR__);

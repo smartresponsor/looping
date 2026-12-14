@@ -11,7 +11,7 @@ Owner decision 2026-12-14. Implementation track [Console #641](https://github.co
 | `mcp/facade/loop/` | Projection of selected Console MCP atomic capabilities for the connector's tool visibility limit. Not a new executor, orchestrator or obligatory internal hop. |
 | `mcp/console-mcp/` | Canonical atomic command registry, handlers, authorization and native executor evidence. |
 
-Keep each PHP runtime in its default `App\\` namespace; no cross-project autoload of two App trees, no Ports and Adapters or src/Domain. Use a bounded request/receipt boundary; select the actual transport after inventory rather than adding a daemon or broker by default.
+Owner correction: Looping alone is PHP/Symfony with Composer package `looping/loop`, PSR-4 `Loop\\` => `src/`. Loop MCP is Node.js / TypeScript, like Console MCP; no PHP/Symfony dependency or PHP namespace. No Ports and Adapters or src/Domain. Use a bounded request/receipt boundary; select the actual transport after inventory rather than adding a daemon or broker by default.
 
 ## Observed source custody
 
@@ -27,9 +27,9 @@ Keep each PHP runtime in its default `App\\` namespace; no cross-project autoloa
 | Current source | Target responsibility / migration seam |
 | --- | --- |
 | public/cmcp-dashboard.php, tool/chat-queue.php, conversation-history normalization and display | Looping. Retain local UI, chat IDs, configured budgets, job request identity, queue history and user controls. Separate current dashboard worker invocation from presentation. |
-| bin/cmcp.ps1, src/Command/LoopingCliCommand.php, bin/console | Mixed. Keep user-facing commands in Looping; move decision/planner contracts behind Loop MCP execution boundary. Existing Symfony Console dependency is ^8.0, PHP ^8.4, App PSR-4; do not assume full web framework already exists. |
+| bin/cmcp.ps1, src/Command/LoopingCliCommand.php, bin/console | Mixed. Keep user-facing commands in Looping; move decision/planner contracts behind Loop MCP execution boundary. Existing Symfony Console dependency is ^8.0, PHP ^8.4, Loop PSR-4; do not assume full web framework already exists. |
 | src/Command/ChatGptLoopRunCommand.php, ChatGptLoopAdoptCurrentChatCommand.php, src/Lifecycle/ChatGptLifecycleRunner.php | Review orchestration/CLI split; Loop MCP owns execution, Looping may retain CLI entrypoints. |
-| src/Service/ChatGptLoopActionMarkerRouter.php, SemanticDecisionRouter, ReplyBackPolicy, DecisionBuilder, AskGateway* | Loop MCP. Existing deterministic decision and advisory semantics, preserve PR #43 fixtures. No second decision engine. |
+| src/Service/ChatGptLoopActionMarkerRouter.php, SemanticDecisionRouter, ReplyBackPolicy, DecisionBuilder, AskGateway* | Loop MCP. Reuse Console's existing TypeScript decision implementation and port remaining PHP-only semantics using parity tests, preserving PR #43 fixtures as evidence. No PHP runtime dependency or second decision engine. |
 | ChatGptLoopM5AtomicDispatchPlanner, AtomicTransportPlan, BrowserObservationProjector, OrchestrationReceiptNormalizer, Shadow*Projector, ShadowParity*, CompletionVerification*, BehavioralEvidencePlanner, CutoverGate | Loop MCP. Preserve PR #38–41 and tests; existing shadow/non-authoritative states and acceptance gates remain. |
 | ChatGptLoopDelegate*, Dispatch*, HostResultBridge, Runner*Contract, RunnerExecutionPlan, RoutePlanner, GateRouter, ResumeStateBuilder, ChatResponse*, ProductLoopPlanner, PromptDispatchService, ConsoleMcpCapabilityMap, related DTOs | Loop MCP candidates, confirm individual imports/callers and contract-only types before transfer. Native primitive implementations stay Console. No blanket src/Service copy. |
 | tool/runner-adapter.ps1, runner-daemon.ps1, runner-transport-adapter.ps1, runner-dispatcher.ps1, runner-task-bank-loop.ps1, runner-adopt-current-chat.ps1, runner-scheduled-task.ps1, runner-console-mcp-bridge.* | Mixed legacy orchestration chain, candidate Loop MCP ownership. Preserve exact behavior and lock/receipt semantics during extraction; no concurrent runner. Trace default cmcp shim, queue adoption and scheduled paths. runner-repo-smoke.ps1 has a one-dispatch limit; not proof of active production entrypoint. |
@@ -48,7 +48,7 @@ Console master ff43b7cddeeeab826f7add81b1bb346a95b6f7de still contains LOOPING_O
 ## Execution order
 
 1. Reconcile both local heads against the pinned remote history; preserve unique commits and inventory installed runtime, queue and state. Do not rename working checkout or reset history.
-2. Prepare history-preserving Loop MCP extraction in the approved destination repository, with existing decisions/planners and tests, then change the existing Looping caller seam. Keep current authority until migration acceptance. No dev worktrees; no ZIP.
+2. Prepare history-preserving Node.js/TypeScript Loop MCP extraction in the approved destination repository, with existing TypeScript decisions and parity tests for the PHP-only planners, then change the existing Looping caller seam. Keep current authority until migration acceptance. No dev worktrees; no ZIP.
 3. Qualify each repository independently and the request/receipt seam, including exact chat/target, configured/remaining budget, stop/resume, failure/unknown outcomes and verified completion. Preserve existing Console atomics and Submit feature hold (#629). Full boundary qualification currently blocked by Git metadata failure #578.
 4. Prepare Loop Facade projection from Console registry with exact schemas and visibility limit; verify live consumer inventory and compatible endpoint/auth separately.
 5. Only after source and state custody, acceptance and rollback are proven, perform authorized host path relocation and runtime delivery. Retire legacy orchestration only after actual caller migration. No duplicate active owner.

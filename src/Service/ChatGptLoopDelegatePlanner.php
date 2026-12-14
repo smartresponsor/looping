@@ -6,9 +6,9 @@ declare(strict_types=1);
  * Copyright (c) 2025 Oleksandr Tishchenko / Marketing America Corp
  */
 
-namespace App\Service;
+namespace Loop\Service;
 
-use App\Dto\ChatGptLoopDelegateRequest;
+use Loop\Dto\ChatGptLoopDelegateRequest;
 
 final class ChatGptLoopDelegatePlanner
 {

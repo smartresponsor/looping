@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Service\ChatGptLoopActionMarkerRouter;
+use Loop\Service\ChatGptLoopActionMarkerRouter;
 
 require dirname(__DIR__) . '/src/Service/ChatGptLoopActionMarkerRouter.php';
 

@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-namespace App\Service;
+namespace Loop\Service;
 final class ChatGptLoopBehavioralEvidencePlanner
 {
     public function applicability(array $changedFiles, array $discoveredRunners = []): array

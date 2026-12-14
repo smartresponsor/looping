@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Command;
+namespace Loop\Command;
 
 use InvalidArgumentException;
 use RuntimeException;
