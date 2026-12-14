@@ -16,9 +16,20 @@ $Prefixes = @($Baseline.forbiddenOwnershipPrefixes | ForEach-Object { [string]$_
 
 $Found = @()
 foreach ($Prefix in $Prefixes) {
-    $Raw = & git -C $Root grep -n -I -F -- $Prefix -- . 2>$null
-    if ($LASTEXITCODE -notin @(0,1)) {
-        throw "git grep failed for prefix $Prefix"
+    # Preserve the real Git error without treating stderr as grep matches.
+    $GitErrorPath = [System.IO.Path]::GetTempFileName()
+    try {
+        $Raw = & git -C $Root grep -n -I -F -- $Prefix -- . 2>$GitErrorPath
+        $GitExitCode = $LASTEXITCODE
+        if ($GitExitCode -notin @(0,1)) {
+            $GitError = (Get-Content -Raw -LiteralPath $GitErrorPath -ErrorAction Stop)
+            if ($null -eq $GitError) { $GitError = '' }
+            $GitError = $GitError.Trim()
+            if ($GitError.Length -gt 2000) { $GitError = $GitError.Substring(0,2000) + ' [truncated]' }
+            throw "git grep failed for prefix $Prefix (exit $GitExitCode): $GitError"
+        }
+    } finally {
+        Remove-Item -LiteralPath $GitErrorPath -ErrorAction SilentlyContinue
     }
     foreach ($Line in @($Raw)) {
         if ([string]::IsNullOrWhiteSpace([string]$Line)) { continue }
