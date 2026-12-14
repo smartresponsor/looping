@@ -1,8 +1,17 @@
 {
-  "name": "smartresponsor-looping",
-  "version": "1.0.0",
+  "name": "loop-mcp",
+  "version": "0.1.0",
   "private": true,
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2"
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types test/action-marker-router-regression.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2"
   }
 }
