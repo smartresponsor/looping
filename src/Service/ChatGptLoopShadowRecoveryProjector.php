@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Service;
+namespace Loop\Service;
 
 final class ChatGptLoopShadowRecoveryProjector
 {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Service\ChatGptLoopAtomicTransportPlan;
+use Loop\Service\ChatGptLoopAtomicTransportPlan;
 
 require dirname(__DIR__) . '/src/Service/ChatGptLoopAtomicTransportPlan.php';
 

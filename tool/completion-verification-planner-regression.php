@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Service\ChatGptLoopCompletionVerificationPlanner;
+use Loop\Service\ChatGptLoopCompletionVerificationPlanner;
 
 require dirname(__DIR__) . '/src/Service/ChatGptLoopCompletionVerificationPlanner.php';
 

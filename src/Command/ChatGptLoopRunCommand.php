@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Copyright (c) 2025 Oleksandr Tishchenko / Marketing America Corp
  */
 
-namespace App\Command;
+namespace Loop\Command;
 
 use InvalidArgumentException;
 use Throwable;
@@ -25,38 +25,38 @@ final class ChatGptLoopRunCommand
             $mode = $options['mode'] ?? 'diagnostic';
             $planOnly = ($options['plan-only'] ?? '0') === '1';
             $delegateStage = $options['delegate'] ?? null;
-            $loopBudget = \App\Dto\ChatGptLoopBudget::fromOptions($options);
+            $loopBudget = \Loop\Dto\ChatGptLoopBudget::fromOptions($options);
 
             if ($task === '') {
                 throw new InvalidArgumentException('The --task option is required.');
             }
 
-            $productPlan = (new \App\Service\ChatGptProductLoopPlanner())->plan($task, $mode);
-            $routePlan = (new \App\Service\ChatGptLoopRoutePlanner())->plan($productPlan, $loopBudget->toArray(), is_string($delegateStage) ? $delegateStage : null);
+            $productPlan = (new \Loop\Service\ChatGptProductLoopPlanner())->plan($task, $mode);
+            $routePlan = (new \Loop\Service\ChatGptLoopRoutePlanner())->plan($productPlan, $loopBudget->toArray(), is_string($delegateStage) ? $delegateStage : null);
             $selectedDelegateStage = is_string($delegateStage) && $delegateStage !== '' ? $delegateStage : ($routePlan['nextDelegateStage'] ?? null);
             $delegateRequest = null;
 
             if (!$planOnly && is_string($selectedDelegateStage) && $selectedDelegateStage !== '') {
-                $delegateRequest = (new \App\Service\ChatGptLoopDelegatePlanner())->create($productPlan, $selectedDelegateStage, $loopBudget->toArray());
+                $delegateRequest = (new \Loop\Service\ChatGptLoopDelegatePlanner())->create($productPlan, $selectedDelegateStage, $loopBudget->toArray());
             }
 
-            $dispatchEnvelope = (new \App\Service\ChatGptLoopDispatchEnvelopeBuilder())->build($delegateRequest);
-            $runnerExecutionPlan = (new \App\Service\ChatGptLoopRunnerExecutionPlan())->fromEnvelope($dispatchEnvelope);
+            $dispatchEnvelope = (new \Loop\Service\ChatGptLoopDispatchEnvelopeBuilder())->build($delegateRequest);
+            $runnerExecutionPlan = (new \Loop\Service\ChatGptLoopRunnerExecutionPlan())->fromEnvelope($dispatchEnvelope);
             $hostResultBridge = $this->buildHostResultBridge($options, $runnerExecutionPlan, $task);
-            $dispatchResult = (new \App\Service\ChatGptLoopDispatchResultIntake())->fromOptions($options, $dispatchEnvelope);
-            $resumeState = (new \App\Service\ChatGptLoopResumeStateBuilder())->build($dispatchResult, $routePlan);
-            $repoFactSnapshot = (new \App\Service\ChatGptLoopRepoFactSnapshot())->fromOptions($options);
-            $evidence = (new \App\Service\ChatGptLoopEvidenceClassifier())->classify($repoFactSnapshot);
-            $gateRoute = (new \App\Service\ChatGptLoopGateRouter())->route($evidence, $repoFactSnapshot);
-            $tolerantGatePlan = (new \App\Service\ChatGptLoopTolerantGatePlan())->build($gateRoute, $options);
-            $feedback = (new \App\Service\ChatGptLoopFeedbackBuilder())->build($evidence, $gateRoute, $tolerantGatePlan);
-            $loopDecision = (new \App\Service\ChatGptLoopDecisionBuilder())->build($feedback, $resumeState, $routePlan, $loopBudget->toArray());
-            $askGatewayIntentContract = (new \App\Service\ChatGptLoopAskGatewayIntentContract())->build($task, $evidence, $feedback, $loopDecision);
-            $askGatewayResult = (new \App\Service\ChatGptLoopAskGatewayResultIntake())->fromOptions($options);
-            $askGatewayDecision = (new \App\Service\ChatGptLoopAskGatewayDecisionBuilder())->build($loopDecision, $askGatewayResult);
-            $chatResponsePayload = (new \App\Service\ChatGptLoopChatResponsePayloadBuilder())->build($feedback, $loopDecision, $askGatewayResult, $askGatewayDecision);
-            $chatResponseDispatchContract = (new \App\Service\ChatGptLoopChatResponseDispatchContract())->build($chatResponsePayload, $options);
-            $finalAction = (new \App\Service\ChatGptLoopFinalActionResolver())->resolve($loopDecision, $askGatewayDecision, $chatResponsePayload, $chatResponseDispatchContract);
+            $dispatchResult = (new \Loop\Service\ChatGptLoopDispatchResultIntake())->fromOptions($options, $dispatchEnvelope);
+            $resumeState = (new \Loop\Service\ChatGptLoopResumeStateBuilder())->build($dispatchResult, $routePlan);
+            $repoFactSnapshot = (new \Loop\Service\ChatGptLoopRepoFactSnapshot())->fromOptions($options);
+            $evidence = (new \Loop\Service\ChatGptLoopEvidenceClassifier())->classify($repoFactSnapshot);
+            $gateRoute = (new \Loop\Service\ChatGptLoopGateRouter())->route($evidence, $repoFactSnapshot);
+            $tolerantGatePlan = (new \Loop\Service\ChatGptLoopTolerantGatePlan())->build($gateRoute, $options);
+            $feedback = (new \Loop\Service\ChatGptLoopFeedbackBuilder())->build($evidence, $gateRoute, $tolerantGatePlan);
+            $loopDecision = (new \Loop\Service\ChatGptLoopDecisionBuilder())->build($feedback, $resumeState, $routePlan, $loopBudget->toArray());
+            $askGatewayIntentContract = (new \Loop\Service\ChatGptLoopAskGatewayIntentContract())->build($task, $evidence, $feedback, $loopDecision);
+            $askGatewayResult = (new \Loop\Service\ChatGptLoopAskGatewayResultIntake())->fromOptions($options);
+            $askGatewayDecision = (new \Loop\Service\ChatGptLoopAskGatewayDecisionBuilder())->build($loopDecision, $askGatewayResult);
+            $chatResponsePayload = (new \Loop\Service\ChatGptLoopChatResponsePayloadBuilder())->build($feedback, $loopDecision, $askGatewayResult, $askGatewayDecision);
+            $chatResponseDispatchContract = (new \Loop\Service\ChatGptLoopChatResponseDispatchContract())->build($chatResponsePayload, $options);
+            $finalAction = (new \Loop\Service\ChatGptLoopFinalActionResolver())->resolve($loopDecision, $askGatewayDecision, $chatResponsePayload, $chatResponseDispatchContract);
 
             $createdAt = gmdate('c');
             $taskId = 'task_' . substr(hash('sha256', $task . $createdAt), 0, 16);
@@ -192,7 +192,7 @@ final class ChatGptLoopRunCommand
             'targetId' => $options['host-target-id'] ?? null,
         ];
 
-        return (new \App\Service\ChatGptLoopHostResultBridge())->build($hostResult, $runnerExecutionPlan, $task);
+        return (new \Loop\Service\ChatGptLoopHostResultBridge())->build($hostResult, $runnerExecutionPlan, $task);
     }
 
     private function writeJson(string $type, string $runId, array $payload): string

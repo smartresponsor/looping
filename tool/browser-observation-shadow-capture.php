@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Service\ChatGptLoopBrowserObservationProjector;
-use App\Service\ChatGptLoopM5AtomicDispatchPlanner;
+use Loop\Service\ChatGptLoopBrowserObservationProjector;
+use Loop\Service\ChatGptLoopM5AtomicDispatchPlanner;
 
 require dirname(__DIR__) . '/src/Service/ChatGptLoopBrowserObservationProjector.php';
 require dirname(__DIR__) . '/src/Service/ChatGptLoopM5AtomicDispatchPlanner.php';

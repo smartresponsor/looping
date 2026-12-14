@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-use App\Service\ChatGptLoopBehavioralEvidencePlanner;
+use Loop\Service\ChatGptLoopBehavioralEvidencePlanner;
 require dirname(__DIR__) . '/src/Service/ChatGptLoopBehavioralEvidencePlanner.php';
 
 $planner = new ChatGptLoopBehavioralEvidencePlanner();
