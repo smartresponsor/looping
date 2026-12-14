@@ -1,24 +1,4 @@
-var/runner/
-var/manual-delete-*.json
-
-# Local runtime state and conversation data
-/.console-mcp/
-/var/adoption-worker.jsonl
-/var/chat-queue.json
-/var/chat-queue.json.lock
-/var/conversation-history-status.json
-/var/conversation-history-sync.jsonl
-/var/conversation-history.json
 /vendor/
-/node_modules/
-/.cli-release/
-/.looping-cli-cutover.lock
-/var/state/run_*.json
-/var/transcript/run_*.json
-
-# Local independent checkouts retained pending their own consolidation
-/.worktrees/
-/browser/
-/browsing/
-/browsing-remaining-integration-20261020/
-/browsing-submit-integration-20261019/
+/var/
+/.env.local
+/.env.*.local
