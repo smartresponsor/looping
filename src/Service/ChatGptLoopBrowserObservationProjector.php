@@ -74,6 +74,36 @@ final class ChatGptLoopBrowserObservationProjector
         ];
     }
 
+    /**
+     * Compare a candidate that omits the legacy step receipt against the
+     * already selected runner decision. Diagnostic only: successive browser
+     * observations can differ, and this is not cutover or target proof.
+     */
+    public function compareProbeOnly(array $probe, array $step, array $authoritative): array
+    {
+        $candidate = $this->project($probe, []);
+        $complete = ($probe['ok'] ?? false) === true
+            && ($step['ok'] ?? false) === true
+            && $candidate['probeStatus'] !== null
+            && $this->firstString($step['status'] ?? null) !== null
+            && is_bool($authoritative['readyForCapture'] ?? null)
+            && is_bool($authoritative['quietEmptyBinding'] ?? null);
+        $legacyState = $complete
+            ? ($authoritative['readyForCapture'] ? 'ready_for_capture'
+                : ($authoritative['quietEmptyBinding'] ? 'stale_or_empty_binding' : 'wait'))
+            : null;
+
+        return [
+            'status' => !$complete ? 'INCOMPLETE' : ($candidate['state'] === $legacyState ? 'MATCH' : 'DIFFERENT'),
+            'authoritative' => false,
+            'runtimeEffect' => 'none',
+            'candidateState' => $candidate['state'],
+            'legacyEffectiveState' => $legacyState,
+            'probeStatus' => $candidate['probeStatus'],
+            'stepStatus' => $this->firstString($step['status'] ?? null),
+        ];
+    }
+
     private function firstString(mixed ...$values): ?string
     {
         foreach ($values as $value) {
