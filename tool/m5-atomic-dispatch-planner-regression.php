@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Service\ChatGptLoopM5AtomicDispatchPlanner;
+use App\Looping\Service\ChatGptLoopM5AtomicDispatchPlanner;
 
 require dirname(__DIR__) . '/src/Service/ChatGptLoopM5AtomicDispatchPlanner.php';
 

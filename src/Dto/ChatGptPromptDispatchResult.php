@@ -6,9 +6,9 @@ declare(strict_types=1);
  * Copyright (c) 2025 Oleksandr Tishchenko / Marketing America Corp
  */
 
-namespace App\Dto;
+namespace App\Looping\Dto;
 
-use App\Enum\ChatGptLoopStatus;
+use App\Looping\Enum\ChatGptLoopStatus;
 
 final readonly class ChatGptPromptDispatchResult
 {

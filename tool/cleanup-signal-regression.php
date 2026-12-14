@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Service\ChatGptLoopCleanupSignalParser;
+use App\Looping\Service\ChatGptLoopCleanupSignalParser;
 
 require dirname(__DIR__) . '/src/Service/ChatGptLoopCleanupSignalParser.php';
 

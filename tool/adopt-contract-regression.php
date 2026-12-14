@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Command\ChatGptLoopAdoptCurrentChatCommand;
+use App\Looping\Command\ChatGptLoopAdoptCurrentChatCommand;
 
 require dirname(__DIR__) . '/src/Command/ChatGptLoopAdoptCurrentChatCommand.php';
 

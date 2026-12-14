@@ -6,11 +6,11 @@ declare(strict_types=1);
  * Copyright (c) 2025 Oleksandr Tishchenko / Marketing America Corp
  */
 
-namespace App\Service;
+namespace App\Looping\Service;
 
-use App\Dto\ChatGptNextAction;
-use App\Dto\ChatGptPromptDispatchResult;
-use App\Enum\ChatGptLoopStatus;
+use App\Looping\Dto\ChatGptNextAction;
+use App\Looping\Dto\ChatGptPromptDispatchResult;
+use App\Looping\Enum\ChatGptLoopStatus;
 
 final class ChatGptNextActionFactory
 {

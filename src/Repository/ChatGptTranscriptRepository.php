@@ -6,11 +6,11 @@ declare(strict_types=1);
  * Copyright (c) 2025 Oleksandr Tishchenko / Marketing America Corp
  */
 
-namespace App\Repository;
+namespace App\Looping\Repository;
 
-use App\Dto\ChatGptPromptDispatchRequest;
-use App\Dto\ChatGptPromptDispatchResult;
-use App\Dto\ChatGptTranscriptRef;
+use App\Looping\Dto\ChatGptPromptDispatchRequest;
+use App\Looping\Dto\ChatGptPromptDispatchResult;
+use App\Looping\Dto\ChatGptTranscriptRef;
 use RuntimeException;
 
 final class ChatGptTranscriptRepository
