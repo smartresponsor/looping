@@ -6,6 +6,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'runner-entry-lock.ps1')
+Assert-LegacyRunnerAdmission
 $Root = Split-Path -Parent $PSScriptRoot
 $Adapter = Join-Path $Root 'tool/runner-transport-adapter.ps1'
 $StatePath = Join-Path $Root 'var/runner/state/latest.json'

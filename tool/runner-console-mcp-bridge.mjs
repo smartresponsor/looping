@@ -52,6 +52,7 @@ async function loadConsoleMcpSdk() {
   }
 }
 import { validateM5AtomicInvocation } from "./m5-atomic-transport-admission.mjs";
+import {assertLegacyRunnerAdmission} from "./legacy-orchestration-admission.mjs";
 
 const atomicTools = new Set([
   "write.browser.session.title.prefix",
@@ -211,6 +212,10 @@ async function main() {
     if (!payloadPath) throw new Error("--payload is required");
     if (!resultPath) throw new Error("--result is required");
     toolCall = await readToolCall(payloadPath);
+    // Before SDK loading, authentication, network connection, or tool dispatch.
+    if (legacyOrchestrationTools.has(toolCall.name) || m5AtomicWriteTools.has(toolCall.name) || toolCall.name === "write.engine.cycle.rounds.start") {
+      assertLegacyRunnerAdmission();
+    }
     if (!toolAllowed(toolCall)) {
       throw new Error(`console-mcp bridge tool not allowed: ${toolCall.name}`);
     }

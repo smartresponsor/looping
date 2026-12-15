@@ -1,3 +1,4 @@
+import {legacyRunnerAdmitted,retirementStatus} from "./legacy-orchestration-admission.mjs";
 import {readFile} from 'node:fs/promises';
 import {validateM5AtomicInvocation} from './m5-atomic-transport-admission.mjs';
 import {matchesM5Selected,normalizeM5Capture} from './m5-console-capture-adapter.mjs';
@@ -10,6 +11,7 @@ import {
 export async function runScheduledM5({
   stateDir,identity:input,prompt,invoke,cutoverEnabled=false,leaseVerified=false
 }) {
+  if(!legacyRunnerAdmitted())return {ok:false,status:retirementStatus,dispatched:false};
   if(cutoverEnabled!==true || leaseVerified!==true) {
     return {ok:false,status:'M5_SCHEDULED_CUTOVER_OR_LEASE_REQUIRED',dispatched:false};
   }

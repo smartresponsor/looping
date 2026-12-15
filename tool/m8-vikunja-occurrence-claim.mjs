@@ -1,3 +1,4 @@
+import {legacyRunnerAdmitted,retirementStatus} from "./legacy-orchestration-admission.mjs";
 import {createHash} from 'node:crypto';
 import {constants} from 'node:fs';
 import {lstat,open} from 'node:fs/promises';
@@ -81,6 +82,7 @@ export async function hasCompleteVikunjaClaim(occurrenceId, ledgerDir) {
 // Offline local claim primitive only. The caller must provision a stable,
 // private ledger on one local Linux filesystem before use. No live adapter.
 export async function claimVikunjaOccurrence(snapshot, ledgerDir) {
+  if(!legacyRunnerAdmitted())return {ok:false,status:retirementStatus,claimed:false,dispatched:false};
   const plan=planVikunjaOccurrence(snapshot);
   if(plan.status!=='VIKUNJA_OCCURRENCE_PLAN_ONLY')return {...plan,claimed:false};
   const base={occurrenceId:plan.occurrenceId,dispatched:false};

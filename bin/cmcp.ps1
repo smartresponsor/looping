@@ -128,6 +128,8 @@ switch ($Command) {
         exit $LASTEXITCODE
     }
     'worker-once' {
+        . (Join-Path $Root 'tool/runner-entry-lock.ps1')
+        Assert-LegacyRunnerAdmission
         if (($Args.Count -ne 3 -and $Args.Count -ne 4) -or $Args[2] -notmatch '^[A-Za-z0-9_.:-]{1,128}$' -or ($Args.Count -eq 4 -and $Args[3] -notmatch '^[a-f0-9]{32}$')) {
             Write-Error 'Usage: cmcp worker-once <state.json> <worker-id> [job-id]'; exit 2
         }
@@ -198,6 +200,8 @@ switch ($Command) {
         exit $LASTEXITCODE
     }
     'adopt' {
+        . (Join-Path $Root 'tool/runner-entry-lock.ps1')
+        Assert-LegacyRunnerAdmission
         if ($Args.Count -lt 4 -or [string]::IsNullOrWhiteSpace($Args[1]) -or [string]::IsNullOrWhiteSpace($Args[3])) {
             Write-Error 'Usage: cmcp adopt <component> M<number> <existing-location-or-chat-reference>'
             exit 2
