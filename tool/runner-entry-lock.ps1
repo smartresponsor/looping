@@ -1,5 +1,15 @@
+function Assert-LegacyRunnerAdmission {
+    # Same owner setting as Console #667. This is admission for a process
+    # configured by its owner, not evidence that older processes have drained.
+    $ConfiguredOwner = [Environment]::GetEnvironmentVariable('CONSOLE_MCP_ORCHESTRATION_OWNER','Process')
+    if ($null -ne $ConfiguredOwner -and $ConfiguredOwner -cne 'legacy-console-engine') {
+        throw 'LEGACY_ORCHESTRATION_RETIRED_OR_INVALID'
+    }
+}
+
 function Enter-RunnerSessionLock {
     param([Parameter(Mandatory=$true)][ValidateSet('repo-smoke','runtime-smoke','task-bank')][string]$Owner)
+    Assert-LegacyRunnerAdmission
     $Root = Split-Path -Parent $PSScriptRoot
     $Path = Join-Path $Root 'var/runner/lock/runner.lock'
     New-Item -ItemType Directory -Path (Split-Path -Parent $Path) -Force | Out-Null

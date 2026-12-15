@@ -1,3 +1,4 @@
+import {legacyRunnerAdmitted,retirementStatus} from "./legacy-orchestration-admission.mjs";
 import {createHash} from 'node:crypto';
 import {constants} from 'node:fs';
 import {open} from 'node:fs/promises';
@@ -33,6 +34,7 @@ export async function executeVikunjaWriteback({
   const finish=(status,details={})=>({
     status,postAttempted,deliveryConfirmed:false,retryPostAllowed:false,dispatched:false,...details
   });
+  if(!legacyRunnerAdmitted())return finish(retirementStatus);
   if(writeEnabled!==true)return finish('VIKUNJA_WRITEBACK_DISABLED');
   if(process.platform!=='linux')return finish('VIKUNJA_WRITEBACK_PLATFORM_UNSUPPORTED');
   if(!Number.isSafeInteger(authorId) || authorId<=0 ||

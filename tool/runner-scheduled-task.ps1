@@ -8,6 +8,8 @@ param(
     [ValidateSet(9224)][int]$CdpPort = 9224
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'runner-entry-lock.ps1')
+Assert-LegacyRunnerAdmission
 $Root=Split-Path -Parent $PSScriptRoot
 $LockPath=Join-Path $Root 'var/runner/lock/runner.lock'
 New-Item -ItemType Directory -Path (Split-Path -Parent $LockPath) -Force | Out-Null

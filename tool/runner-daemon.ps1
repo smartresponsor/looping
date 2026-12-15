@@ -8,6 +8,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'runner-entry-lock.ps1')
+Assert-LegacyRunnerAdmission
 $Root = Split-Path -Parent $PSScriptRoot
 $RunnerLockPath = $null
 trap {

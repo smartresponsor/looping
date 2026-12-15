@@ -35,6 +35,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'runner-entry-lock.ps1')
+Assert-LegacyRunnerAdmission
 $Root = Split-Path -Parent $PSScriptRoot
 $RunnerStateSchemaVersion = 2
 $RunnerRuntimeVersion = '2026.07.runner-loop'
