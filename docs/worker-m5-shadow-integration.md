@@ -48,10 +48,41 @@ a deterministic recovery action:
   a cleared cursor, or provider payload/secret keys), `invalid_budget` and
   `production_not_authorized` fail closed in shadow.
 
-Run the offline regression with:
+## Shadow handoff delivery
+
+Delivery is a bounded JSON envelope on stdin, following the existing
+`chatgpt-loop:atomic-preview` precedent: no daemon, broker, socket or token.
+A producer that already holds a Worker MCP public session view writes one
+envelope (directly, or to a file that is redirected in):
+
+```bash
+php bin/console chatgpt-loop:worker-shadow < worker-shadow-handoff.json
+```
+
+```json
+{
+  "schema": "cmcp.worker-shadow-handoff/v1",
+  "task": {"task_ref": "task-546", "binding_id": "<uuid>", "session_ref": "<uuid>", "turn_ref": "<uuid>"},
+  "worker": {"bindingId": "<uuid>", "sessionRef": "<uuid>", "streamGeneration": "<uuid>",
+             "disposition": "observed", "reason": null, "cursor": "<opaque>",
+             "process": "alive", "session": "bound", "turn": "running",
+             "turnRef": "<uuid>", "rebindRequired": false, "evidence": []},
+  "budget": {"max_polls": 4, "page_limit": 32, "polls_used": 1}
+}
+```
+
+Input is capped at 1 MiB; a malformed envelope, unknown schema or missing
+task/worker section returns `WORKER_SHADOW_HANDOFF_INVALID` with exit code 1.
+A well-formed handoff always exits 0 with the shadow projection, including
+fail-closed states, because those are valid shadow outcomes with a
+deterministic recovery action, not CLI failures. The command opens no
+transport and dispatches nothing.
+
+Run the offline regressions with:
 
 ```bash
 php -d zend.assertions=1 -d assert.exception=1 tool/worker-shadow-integration-regression.php
+php -d zend.assertions=1 -d assert.exception=1 tool/worker-shadow-cli-regression.php
 ```
 
 No live Worker MCP, facade, Console MCP or provider is contacted.

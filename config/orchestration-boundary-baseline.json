@@ -19,6 +19,7 @@
     "src/Service/ChatGptLoopRunnerDispatcherContract.php",
     "src/Service/ChatGptLoopRunnerExecutionPlan.php",
     "tool/adopt-contract-regression.php",
+    "tool/legacy-runner-retirement-regression.mjs",
     "tool/runner-adapter.ps1",
     "tool/runner-adopt-current-chat.ps1",
     "tool/runner-console-mcp-bridge.mjs",
