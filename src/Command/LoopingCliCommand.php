@@ -7,6 +7,7 @@ namespace App\Looping\Command;
 use App\Looping\Service\ChatGptLoopM5AtomicDispatchPlanner;
 use App\Looping\Service\ChatGptLoopRunnerContract;
 use App\Looping\Service\ChatGptLoopRunnerDispatcherContract;
+use App\Looping\Service\ChatGptLoopWorkerShadowProjector;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -52,6 +53,7 @@ final class LoopingCliCommand extends Command
                 'max-auto-iterations', 'plan-only',
             ],
             'chatgpt-loop:atomic-preview' => ['stage'],
+            'chatgpt-loop:worker-shadow' => [],
             'chatgpt-loop:contract' => [],
             'chatgpt-loop:dispatcher-contract' => [],
         ];
@@ -62,6 +64,9 @@ final class LoopingCliCommand extends Command
         $this->setDescription('Looping CLI compatibility entrypoint (workflow runtime is unchanged).');
         if ($this->getName() === 'chatgpt-loop:atomic-preview') {
             $this->setDescription('Preview an atomic stage from JSON state on stdin; never dispatches.');
+        }
+        if ($this->getName() === 'chatgpt-loop:worker-shadow') {
+            $this->setDescription('Project a Worker MCP shadow handoff JSON from stdin; never dispatches or decides completion.');
         }
         foreach ($this->options as $option) {
             // Legacy CLI accepts both --name and --name=value forms.
@@ -77,6 +82,7 @@ final class LoopingCliCommand extends Command
 
         return match ($this->getName()) {
             'chatgpt-loop:atomic-preview' => $this->atomicPreview($input, $output),
+            'chatgpt-loop:worker-shadow' => $this->workerShadow($output),
             'chatgpt-loop:run' => (new ChatGptLoopRunCommand($this->projectDir))->run($args),
             'chatgpt-loop:adopt-current-chat' => (new ChatGptLoopAdoptCurrentChatCommand($this->projectDir))->run($args),
             'chatgpt-loop:contract' => $this->emitContract((new ChatGptLoopRunnerContract())->describe()),
@@ -101,6 +107,33 @@ final class LoopingCliCommand extends Command
             } catch (\JsonException) {
                 $result = ['ok' => false, 'status' => 'ATOMIC_PREVIEW_STATE_INVALID'];
             }
+        }
+
+        $output->writeln(json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), OutputInterface::OUTPUT_RAW);
+        return $result['ok'] === true ? Command::SUCCESS : Command::FAILURE;
+    }
+
+    private function workerShadow(OutputInterface $output): int
+    {
+        // Shadow handoff: a producer that already holds a Worker MCP public
+        // session view writes one bounded JSON envelope to stdin (directly
+        // or redirected from a file). Looping only projects it; this command
+        // opens no transport, calls no provider and dispatches nothing.
+        $raw = stream_get_contents(STDIN, 1048577);
+        try {
+            if ($raw === false || strlen($raw) > 1048576 || !str_starts_with(ltrim($raw), '{')) {
+                throw new \JsonException('Expected a bounded JSON object.');
+            }
+            $snapshot = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+            if (!is_array($snapshot)
+                || (($snapshot['schema'] ?? 'cmcp.worker-shadow-handoff/v1') !== 'cmcp.worker-shadow-handoff/v1')
+                || !is_array($snapshot['task'] ?? null)
+                || !is_array($snapshot['worker'] ?? null)) {
+                throw new \JsonException('Expected a worker shadow handoff envelope.');
+            }
+            $result = (new ChatGptLoopWorkerShadowProjector())->project($snapshot);
+        } catch (\JsonException) {
+            $result = ['ok' => false, 'status' => 'WORKER_SHADOW_HANDOFF_INVALID'];
         }
 
         $output->writeln(json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), OutputInterface::OUTPUT_RAW);
