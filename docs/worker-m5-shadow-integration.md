@@ -1,0 +1,57 @@
+# Worker M5 Looping shadow integration
+
+Status: offline/shadow only. No production activation, no automatic dispatch,
+no provider API tokens, and no new transport, provider parser or execution
+runtime.
+
+Approved architecture:
+
+```text
+Looping -> Worker MCP -> Worker Facade -> Console MCP -> provider sessions
+```
+
+Console MCP owns execution authority and provider observation capabilities.
+Worker Facade projects capabilities. Worker MCP consumes them and maintains
+orchestration state. Looping retains exclusive engineering task completion
+authority; Loop MCP's decision seed likewise treats DONE as a candidate
+subject to independent completion verification.
+
+`App\Looping\Service\ChatGptLoopWorkerShadowProjector` accepts an
+already-obtained Worker MCP public session view as a plain array (fixture or
+future read-only handoff) plus the Looping task identity it must correlate
+with:
+
+- task: `task_ref`, expected `binding_id`, `session_ref`, `turn_ref`;
+- worker view: `bindingId`, `sessionRef`, `streamGeneration`, `disposition`,
+  `reason`, `cursor`, `process`, `session`, `turn`, `turnRef`,
+  `rebindRequired`, and bounded `evidence` references;
+- budget: `max_polls` (1..8), `page_limit` (1..64), `polls_used`.
+
+It returns a non-authoritative shadow projection (`authoritative: false`,
+`productionActivation: false`, `automaticDispatch: false`) with correlated
+task/session/turn identity, an explicit shadow state, a bounded poll plan and
+a deterministic recovery action:
+
+- `waiting_input`, `waiting_approval`, `rate_limited`: wait, poll only within
+  the remaining budget;
+- `interrupted`: reconcile the turn, never redispatch automatically;
+- `unavailable` / `fail_closed` (including `gap` and `reset`): refresh, then
+  poll from the beginning of the available window in the same generation,
+  per the corrected Worker MCP cursor/evidence contract;
+- `bounded_poll_budget`: wait for the next poll cycle; budget exhaustion is
+  not completion;
+- `settled_candidate`: provider turn settlement with `turn.settled`
+  evidence is only a candidate. `taskCompletion` stays
+  `not_decided_by_worker_observation` until Looping's own completion
+  verification decides;
+- `identity_mismatch`, `contract_violation` (including stale evidence beside
+  a cleared cursor, or provider payload/secret keys), `invalid_budget` and
+  `production_not_authorized` fail closed in shadow.
+
+Run the offline regression with:
+
+```bash
+php -d zend.assertions=1 -d assert.exception=1 tool/worker-shadow-integration-regression.php
+```
+
+No live Worker MCP, facade, Console MCP or provider is contacted.
