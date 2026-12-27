@@ -83,11 +83,20 @@ $settled = $projector->project($snapshot($worker([
     'turn' => 'settled',
     'evidence' => [
         ['evidenceRef' => $evidenceRef(1), 'kind' => 'turn.started', 'sequence' => 1],
-        ['evidenceRef' => $evidenceRef(2), 'kind' => 'turn.settled', 'sequence' => 2],
+        ['evidenceRef' => $evidenceRef(2), 'kind' => 'turn.settled', 'sequence' => 2, 'turnRef' => '44444444-4444-4444-8444-444444444444'],
     ],
 ])));
 $check($settled, 'settled_candidate', 'verify_completion_in_looping');
 assert($settled['completionCandidate'] === true);
+
+foreach ([[], ['turnRef' => '99999999-9999-4999-8999-999999999999']] as $uncorrelated) {
+    $historical = $projector->project($snapshot($worker([
+        'turn' => 'settled',
+        'evidence' => [['evidenceRef' => $evidenceRef(2), 'kind' => 'turn.settled', 'sequence' => 2] + $uncorrelated],
+    ])));
+    $check($historical, 'settled_without_evidence', 'poll_for_settlement_evidence');
+    assert($historical['completionCandidate'] === false);
+}
 
 $settledBare = $projector->project($snapshot($worker(['turn' => 'settled'])));
 $check($settledBare, 'settled_without_evidence', 'poll_for_settlement_evidence');
