@@ -156,7 +156,7 @@ final class ChatGptLoopWorkerShadowProjector
             case 'unknown':
                 return $this->resolve($base, 'unavailable', 'refresh_then_poll_from_window_start', 'refresh_then_poll');
             case 'settled':
-                $candidate = $this->hasKind($evidence, 'turn.settled');
+                $candidate = $this->hasKind($evidence, 'turn.settled', $identity['turnRef']);
                 $base['completionCandidate'] = $candidate;
 
                 return $this->resolve(
@@ -309,10 +309,12 @@ final class ChatGptLoopWorkerShadowProjector
     }
 
     /** @param ?list<mixed> $evidence */
-    private function hasKind(?array $evidence, string $kind): bool
+    private function hasKind(?array $evidence, string $kind, ?string $turnRef): bool
     {
         foreach ($evidence ?? [] as $item) {
-            if (is_array($item) && ($item['kind'] ?? null) === $kind) {
+            if ($turnRef !== null && is_array($item) && ($item['kind'] ?? null) === $kind
+                && $this->uuidOrNull($item['turnRef'] ?? null) !== null
+                && hash_equals(strtolower($turnRef), strtolower($item['turnRef']))) {
                 return true;
             }
         }

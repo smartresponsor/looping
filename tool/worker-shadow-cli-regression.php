@@ -48,7 +48,7 @@ $handoff = [
         'rebindRequired' => false,
         'evidence' => [
             ['evidenceRef' => '55555555-5555-4555-8555-000000000001', 'kind' => 'turn.started', 'sequence' => 1],
-            ['evidenceRef' => '55555555-5555-4555-8555-000000000002', 'kind' => 'turn.settled', 'sequence' => 2],
+            ['evidenceRef' => '55555555-5555-4555-8555-000000000002', 'kind' => 'turn.settled', 'sequence' => 2, 'turnRef' => '44444444-4444-4444-8444-444444444444'],
         ],
     ],
     'budget' => ['max_polls' => 4, 'page_limit' => 32, 'polls_used' => 1],
