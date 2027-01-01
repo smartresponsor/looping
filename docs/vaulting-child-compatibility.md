@@ -1,0 +1,7 @@
+# Vaulting child environment compatibility (MCPP-43)
+
+This is an opt-in source integration. The canonical Vaulting launcher resolves specific site-owned declarations and injects `VAULTING_RUNTIME_CHILD=1` into its approved child process. This marker selects the credential source; it is **not** authentication, capability admission or authorization evidence. Without it, the existing Windows legacy launch path is unchanged. A configured child never falls back to the old shared runtime to resolve a missing credential. Actual credential values, maps, identities and version pins stay site-local; never place them in Git or pass values on command lines.
+
+Run `pwsh -NoProfile -File tool/vaulting-child-regression.ps1` from the repository root. The test uses synthetic values, offline source/AST fixtures and no live provider or service.
+
+The bridge requires process-local `CONSOLE_MCP_BEARER_TOKEN` that is not a known development placeholder. An optional explicitly provisioned `CONSOLE_MCP_BEARER_TOKEN_PREVIOUS` is accepted by the existing exact pre-dispatch unauthorized retry path. Missing/placeholder current fails closed even when a previous value exists. Direct AWS diagnostic lookup is disabled in Vaulting child mode; endpoint pins and result/dispatch safeguards are unchanged. The child runner's output/log and file receipt policy must be qualified before production use; the synthetic check does not perform a real handshake or dispatch.
