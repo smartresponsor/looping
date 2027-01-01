@@ -85,7 +85,13 @@ try {
 $SecretRuntime = Join-Path $McpRoot 'AwsSecretContract\tool\secret-runtime.ps1'
 $ExportedCurrentToken = $null
 $ExportedPreviousToken = $null
-if (-not $DiagnosticAwsProvider -and -not $InitialTokenWasFallback) {
+if ($env:VAULTING_RUNTIME_CHILD) {
+    if ($env:VAULTING_RUNTIME_CHILD -cne '1') { throw 'VAULTING_RUNTIME_CHILD_INVALID' }
+    if ($DiagnosticAwsProvider) { throw 'VAULTING_CHILD_DIRECT_AWS_DISABLED' }
+    if ($InitialTokenWasFallback) { throw 'VAULTING_PRELOADED_CONSOLE_BEARER_REQUIRED' }
+    # The pinned previous version, if explicitly preloaded, follows existing retry policy.
+    $ExportedPreviousToken = $InitialPrevious
+} elseif (-not $DiagnosticAwsProvider -and -not $InitialTokenWasFallback) {
     $ExportedPreviousToken = $InitialPrevious
 } elseif (-not $DiagnosticAwsProvider -and $env:LOOPING_SECRET_RUNTIME_ENABLED -ceq '1') {
     if (-not (Test-Path -LiteralPath $SecretRuntime -PathType Leaf)) { throw 'CONSOLE_MCP_APPROVED_SECRET_RUNTIME_MISSING' }
